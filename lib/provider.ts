@@ -1,5 +1,5 @@
 // Geeta Marg: one place that talks to the AI model.
-// Choose the provider in .env.local with LLM_PROVIDER = ollama | groq | openai | anthropic
+// Choose the provider in .env.local with LLM_PROVIDER = ollama | openai | anthropic
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -16,9 +16,9 @@ export class ProviderError extends Error {
 export async function generateReply(system: string, messages: ChatMessage[]): Promise<string> {
   const provider = (process.env.LLM_PROVIDER ?? "ollama").toLowerCase();
   if (provider === "ollama") return callOllama(system, messages);
-  if (provider === "groq") return callGroq(system, messages);
   if (provider === "openai") return callOpenAI(system, messages);
   if (provider === "anthropic") return callAnthropic(system, messages);
+  if (provider === "groq") return callGroq(system, messages);
   throw new ProviderError(500, `Unknown LLM_PROVIDER "${provider}". Use ollama, groq, openai or anthropic.`);
 }
 
@@ -31,31 +31,11 @@ async function callOllama(system: string, messages: ChatMessage[]): Promise<stri
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model,
-      max_tokens: 600,
+      max_tokens: 1200,
       messages: [{ role: "system", content: system }, ...messages],
     }),
   }).catch(() => {
     throw new ProviderError(503, "Ollama is not running. Start Ollama, then try again.");
-  });
-  if (!res.ok) throw new ProviderError(res.status, await res.text());
-  const data = await res.json();
-  return (data.choices?.[0]?.message?.content ?? "").trim();
-}
-
-// Free tier for public testing with friends (daily limits apply).
-// Groq uses the same request format as OpenAI. Not for real users' personal data.
-async function callGroq(system: string, messages: ChatMessage[]): Promise<string> {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) throw new ProviderError(500, "Missing GROQ_API_KEY in .env.local.");
-  const model = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model,
-      max_tokens: 600,
-      messages: [{ role: "system", content: system }, ...messages],
-    }),
   });
   if (!res.ok) throw new ProviderError(res.status, await res.text());
   const data = await res.json();
@@ -72,7 +52,7 @@ async function callOpenAI(system: string, messages: ChatMessage[]): Promise<stri
     headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
     body: JSON.stringify({
       model,
-      max_completion_tokens: 600,
+      max_completion_tokens: 1200,
       messages: [{ role: "system", content: system }, ...messages],
     }),
   });
@@ -94,7 +74,7 @@ async function callAnthropic(system: string, messages: ChatMessage[]): Promise<s
     },
     body: JSON.stringify({
       model: "claude-haiku-5-5",
-      max_tokens: 600,
+      max_tokens: 1200,
       system,
       messages,
     }),
@@ -106,4 +86,24 @@ async function callAnthropic(system: string, messages: ChatMessage[]): Promise<s
     .map((b: { text: string }) => b.text)
     .join("\n")
     .trim();
+}
+
+// Free tier for public testing with friends (daily limits apply).
+// Groq uses the same request format as OpenAI. Do not use for real users' personal data.
+async function callGroq(system: string, messages: ChatMessage[]): Promise<string> {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) throw new ProviderError(500, "Missing GROQ_API_KEY in .env.local.");
+  const model = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1200,
+      messages: [{ role: "system", content: system }, ...messages],
+    }),
+  });
+  if (!res.ok) throw new ProviderError(res.status, await res.text());
+  const data = await res.json();
+  return (data.choices?.[0]?.message?.content ?? "").trim();
 }
