@@ -14,7 +14,8 @@ export class ProviderError extends Error {
 }
 
 export async function generateReply(system: string, messages: ChatMessage[]): Promise<string> {
-  const provider = (process.env.LLM_PROVIDER ?? "ollama").toLowerCase();
+  // On Vercel (the live site) default to Groq, never Ollama. Ollama only works on your laptop.
+  const provider = (process.env.LLM_PROVIDER ?? (process.env.VERCEL ? "groq" : "ollama")).toLowerCase();
   if (provider === "ollama") return callOllama(system, messages);
   if (provider === "openai") return callOpenAI(system, messages);
   if (provider === "anthropic") return callAnthropic(system, messages);
