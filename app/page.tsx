@@ -1,19 +1,14 @@
 "use client";
 
-import { useEffect, useState, CSSProperties } from "react";
+import { useEffect, useMemo, useState, CSSProperties } from "react";
+import type { User } from "@supabase/supabase-js";
 import { GUIDES, Guide, GuideId } from "@/lib/guides";
 import type { VerseCard } from "@/lib/verse_lookup";
+import { createBrowserSupabase } from "@/lib/supabase/browser";
 
 type Message = { role: "user" | "assistant"; content: string };
-
-type Session = {
-  id: string;
-  guideId: GuideId;
-  title: string;
-  updatedAt: number;
-  messages: Message[];
-  panel: VerseCard[];
-};
+type ChatRow = { id: string; guide_id: GuideId; title: string; updated_at: string };
+type Profile = { name: string | null; date_of_birth: string | null; country: string | null; plan: string };
 
 const ONE_LINE: Record<GuideId, string> = {
   rishi: "Calm and grounded, with an ancient, steady wisdom.",
@@ -22,127 +17,240 @@ const ONE_LINE: Record<GuideId, string> = {
   "counsellor-female": "Empathetic and articulate, with modern warmth.",
 };
 
-const MAX_CHARS = 4000;
-const HISTORY_KEY = "geeta-marg-history-v1";
-const GATE_KEY = "geeta-marg-gate-v1";
+const MAX_CHARS = 1000;
 
-// Storage can be blocked (private window, cleared site data). The app still works without it.
-function loadValue<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
+function isAdult(dob: string): boolean {
+  const birth = new Date(dob);
+  if (isNaN(birth.getTime())) return false;
+  const now = new Date();
+  let age = now.getFullYear() - birth.getFullYear();
+  const monthDiff = now.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) age--;
+  return age >= 18;
 }
 
-function saveValue(key: string, value: unknown) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore: the conversation stays in memory for this visit.
-  }
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
-function newId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
-
-function mergePanel(existing: VerseCard[], incoming: unknown): VerseCard[] {
-  if (!Array.isArray(incoming)) return existing;
-  const seen = new Set(existing.map((c) => c.ref));
-  const added = (incoming as VerseCard[]).filter((c) => !seen.has(c.ref));
-  return [...existing, ...added];
-}
-
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+function formatCountdown(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export default function Home() {
-  const [ready, setReady] = useState(false);
-  const [accepted, setAccepted] = useState(false);
+  const supabase = useMemo(() => createBrowserSupabase(), []);
+
+  // Account state
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  // Sign-in form
+  const [email, setEmail] = useState("");
   const [aiUnderstood, setAiUnderstood] = useState(false);
-  const [adultConfirmed, setAdultConfirmed] = useState(false);
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const [legalAgreed, setLegalAgreed] = useState(false);
+  const [sentLink, setSentLink] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
+
+  // Profile form
+  const [pName, setPName] = useState("");
+  const [pDob, setPDob] = useState("");
+  const [pCountry, setPCountry] = useState("India");
+  const [pAdult, setPAdult] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Chat state
+  const [chats, setChats] = useState<ChatRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [draftGuide, setDraftGuide] = useState<GuideId | null>(null);
+  const [guideId, setGuideId] = useState<GuideId | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [panel, setPanel] = useState<VerseCard[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [limitUntil, setLimitUntil] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
   const [open, setOpen] = useState<VerseCard | null>(null);
 
+  const guide: Guide | null = guideId ? GUIDES[guideId] : null;
+  const canSignIn = aiUnderstood && legalAgreed;
+  const history = chats;
+  const msLeft = limitUntil ? new Date(limitUntil).getTime() - now : 0;
+  const showLimit = msLeft > 0;
+
+  async function loadChats() {
+    const { data } = await supabase
+      .from("chats")
+      .select("id, guide_id, title, updated_at")
+      .order("updated_at", { ascending: false });
+    setChats((data ?? []) as ChatRow[]);
+  }
+
+  // Session: restore on load and react to sign-in/out.
   useEffect(() => {
-    setSessions(loadValue<Session[]>(HISTORY_KEY, []));
-    setAccepted(loadValue<boolean>(GATE_KEY, false));
-    setReady(true);
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+      setAuthReady(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [supabase]);
+
+  // Clock for the limit countdown.
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
   }, []);
 
+  // Load profile and chat history once signed in.
   useEffect(() => {
-    if (ready) saveValue(HISTORY_KEY, sessions);
-  }, [sessions, ready]);
+    if (!user) {
+      setProfile(null);
+      setProfileLoaded(false);
+      setChats([]);
+      return;
+    }
+    (async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("name, date_of_birth, country, plan")
+        .eq("id", user.id)
+        .maybeSingle();
+      setProfile((data as Profile | null) ?? null);
+      setProfileLoaded(true);
+      await loadChats();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, supabase]);
 
-  const active = sessions.find((s) => s.id === activeId) ?? null;
-  const guideId: GuideId | null = active ? active.guideId : draftGuide;
-  const guide: Guide | null = guideId ? GUIDES[guideId] : null;
-  const messages: Message[] = active ? active.messages : [];
-  const panel: VerseCard[] = active ? active.panel : [];
-  const history = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
-  const canContinue = aiUnderstood && adultConfirmed;
+  async function signInWithGoogle() {
+    if (!canSignIn) return;
+    setSignInError(null);
+    const { error: err } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (err) setSignInError("Google sign-in could not start. Please try again.");
+  }
 
-  function acceptGate() {
-    if (!canContinue) return;
-    setAccepted(true);
-    saveValue(GATE_KEY, true);
+  async function signInWithEmail() {
+    if (!canSignIn) return;
+    const address = email.trim();
+    if (!address.includes("@")) {
+      setSignInError("Please enter a valid email address.");
+      return;
+    }
+    setSignInError(null);
+    const { error: err } = await supabase.auth.signInWithOtp({
+      email: address,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (err) setSignInError("Could not send the link. Please try again.");
+    else setSentLink(true);
+  }
+
+  async function saveProfile() {
+    if (!user) return;
+    if (!pName.trim() || !pDob || !pCountry.trim()) {
+      setProfileError("Please fill in your name, date of birth and country.");
+      return;
+    }
+    if (!isAdult(pDob)) {
+      setProfileError("This service is for people aged 18 and above.");
+      return;
+    }
+    if (!pAdult) {
+      setProfileError("Please confirm that you are 18 or older.");
+      return;
+    }
+    const { error: err } = await supabase.from("profiles").upsert({
+      id: user.id,
+      name: pName.trim(),
+      date_of_birth: pDob,
+      country: pCountry.trim(),
+    });
+    if (err) {
+      setProfileError("Could not save your profile. Please try again.");
+      return;
+    }
+    setProfileError(null);
+    setProfile({ name: pName.trim(), date_of_birth: pDob, country: pCountry.trim(), plan: "free" });
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    setActiveId(null);
+    setGuideId(null);
+    setMessages([]);
+    setPanel([]);
+  }
+
+  async function deleteAccount() {
+    if (!window.confirm("Delete your account and all your chats? This cannot be undone.")) return;
+    const res = await fetch("/api/account", { method: "DELETE" });
+    if (res.ok) {
+      await signOut();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? "Could not delete your account.");
+    }
   }
 
   function startNewChat() {
     setActiveId(null);
-    setDraftGuide(null);
+    setGuideId(null);
+    setMessages([]);
+    setPanel([]);
     setError(null);
-  }
-
-  function openSession(s: Session) {
-    setActiveId(s.id);
-    setDraftGuide(null);
-    setError(null);
-  }
-
-  function deleteSession(id: string) {
-    if (!window.confirm("Delete this conversation from this device?")) return;
-    setSessions((prev) => prev.filter((s) => s.id !== id));
-    if (activeId === id) startNewChat();
   }
 
   function chooseGuide(g: Guide) {
     setActiveId(null);
-    setDraftGuide(g.id);
+    setGuideId(g.id);
+    setMessages([]);
+    setPanel([]);
     setError(null);
+  }
+
+  async function openChat(c: ChatRow) {
+    setActiveId(c.id);
+    setGuideId(c.guide_id);
+    setPanel([]);
+    setError(null);
+    const { data } = await supabase
+      .from("messages")
+      .select("role, content")
+      .eq("chat_id", c.id)
+      .order("created_at", { ascending: true });
+    setMessages((data ?? []) as Message[]);
+  }
+
+  async function deleteChat(id: string) {
+    if (!window.confirm("Delete this conversation?")) return;
+    await supabase.from("chats").delete().eq("id", id);
+    if (activeId === id) startNewChat();
+    await loadChats();
   }
 
   async function send() {
     const text = input.trim();
-    if (!text || loading || !guideId) return;
+    if (!text || loading || !guide) return;
+    if (text.length > MAX_CHARS) {
+      setError(`Please shorten your message to ${MAX_CHARS} characters.`);
+      return;
+    }
 
-    const base: Session = active ?? {
-      id: newId(),
-      guideId,
-      title: text.slice(0, 40),
-      updatedAt: Date.now(),
-      messages: [],
-      panel: [],
-    };
-    const sessionId = base.id;
-    const next: Message[] = [...base.messages, { role: "user", content: text }];
-
-    setSessions((prev) => {
-      const updated: Session = { ...base, messages: next, updatedAt: Date.now() };
-      return prev.some((s) => s.id === sessionId)
-        ? prev.map((s) => (s.id === sessionId ? updated : s))
-        : [updated, ...prev];
-    });
-    setActiveId(sessionId);
-    setDraftGuide(null);
+    const before = messages;
+    const next: Message[] = [...before, { role: "user", content: text }];
+    setMessages(next);
     setInput("");
     setLoading(true);
     setError(null);
@@ -151,113 +259,168 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, guideId: base.guideId }),
+        body: JSON.stringify({ messages: next, guideId: guide.id, chatId: activeId }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
-      } else {
-        setSessions((prev) =>
-          prev.map((s) =>
-            s.id === sessionId
-              ? {
-                  ...s,
-                  messages: [...next, { role: "assistant", content: data.reply }],
-                  panel: mergePanel(s.panel, data.panel),
-                  updatedAt: Date.now(),
-                }
-              : s
-          )
-        );
+
+      if (res.status === 429 && data.code === "limit") {
+        setMessages(before);
+        setInput(text);
+        setLimitUntil(data.resetsAt ?? null);
+        setRemaining(0);
+        return;
       }
+      if (!res.ok) {
+        setMessages(before);
+        setInput(text);
+        setError(data.error ?? "Something went wrong.");
+        return;
+      }
+
+      setMessages([...next, { role: "assistant", content: data.reply }]);
+      if (data.chatId) setActiveId(data.chatId);
+      if (typeof data.remaining === "number") setRemaining(data.remaining);
+      if (Array.isArray(data.panel)) {
+        setPanel((prev) => {
+          const seen = new Set(prev.map((c) => c.ref));
+          const added = (data.panel as VerseCard[]).filter((c) => !seen.has(c.ref));
+          return [...prev, ...added];
+        });
+      }
+      await loadChats();
     } catch {
+      setMessages(before);
+      setInput(text);
       setError("Network problem. Please check your connection.");
     } finally {
       setLoading(false);
     }
   }
 
-  if (!ready) return null;
+  if (!authReady) return null;
 
-  if (!accepted) {
+  // Screen 1: sign in.
+  if (!user) {
     return (
       <main style={styles.page}>
         <Header />
         <section style={styles.card}>
-          <h2 style={styles.h2}>Before we begin</h2>
+          <h2 style={styles.h2}>Sign in to continue</h2>
           <p>
             You are talking with an AI guide. It is not a real person, a priest, a licensed
-            counsellor, a doctor or a lawyer. It is here to listen and reflect with you.
+            counsellor, a doctor or a lawyer. For emergencies, call 112. For mental health
+            support, call Tele-MANAS on 14416.
           </p>
-          <p>
-            Conversations are saved only in this browser, on this device. You can revisit or
-            delete them from the list on the left.
-          </p>
-          <p>For emergencies, call 112. For mental health support, call Tele-MANAS on 14416.</p>
           <label style={styles.check}>
-            <input
-              type="checkbox"
-              checked={aiUnderstood}
-              onChange={(e) => setAiUnderstood(e.target.checked)}
-            />
+            <input type="checkbox" checked={aiUnderstood} onChange={(e) => setAiUnderstood(e.target.checked)} />
             <span>I understand that this is an AI guide.</span>
           </label>
           <label style={styles.check}>
-            <input
-              type="checkbox"
-              checked={adultConfirmed}
-              onChange={(e) => setAdultConfirmed(e.target.checked)}
-            />
-            <span>I confirm that I am 18 years of age or older.</span>
+            <input type="checkbox" checked={legalAgreed} onChange={(e) => setLegalAgreed(e.target.checked)} />
+            <span>
+              I agree to the{" "}
+              <a href="/legal" style={styles.inlineLink}>Privacy Policy and Terms</a>.
+            </span>
           </label>
+
           <button
-            style={{ ...styles.button, opacity: canContinue ? 1 : 0.5, cursor: canContinue ? "pointer" : "not-allowed" }}
-            disabled={!canContinue}
-            onClick={acceptGate}
+            style={{ ...styles.button, opacity: canSignIn ? 1 : 0.5, cursor: canSignIn ? "pointer" : "not-allowed" }}
+            disabled={!canSignIn}
+            onClick={signInWithGoogle}
           >
-            I understand, continue
+            Continue with Google
           </button>
+
+          <div style={styles.orLine}>or sign in with email</div>
+
+          {sentLink ? (
+            <p>We sent a sign-in link to {email}. Open it on this device to continue.</p>
+          ) : (
+            <div style={styles.emailRow}>
+              <input
+                style={styles.input}
+                type="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <button
+                style={{ ...styles.button, opacity: canSignIn ? 1 : 0.5 }}
+                disabled={!canSignIn}
+                onClick={signInWithEmail}
+              >
+                Send link
+              </button>
+            </div>
+          )}
+          {signInError && <div style={styles.error}>{signInError}</div>}
         </section>
       </main>
     );
   }
 
+  // Screen 2: profile form (first sign-in only).
+  if (profileLoaded && !profile) {
+    return (
+      <main style={styles.page}>
+        <Header />
+        <section style={styles.card}>
+          <h2 style={styles.h2}>Tell us a little about you</h2>
+          <p>This keeps your chats safe and confirms you are 18 or older.</p>
+          <label style={styles.field}>
+            <span>Name</span>
+            <input style={styles.input} value={pName} onChange={(e) => setPName(e.target.value)} />
+          </label>
+          <label style={styles.field}>
+            <span>Date of birth</span>
+            <input style={styles.input} type="date" value={pDob} onChange={(e) => setPDob(e.target.value)} />
+          </label>
+          <label style={styles.field}>
+            <span>Country</span>
+            <input style={styles.input} value={pCountry} onChange={(e) => setPCountry(e.target.value)} />
+          </label>
+          <label style={styles.check}>
+            <input type="checkbox" checked={pAdult} onChange={(e) => setPAdult(e.target.checked)} />
+            <span>I confirm that I am 18 years of age or older.</span>
+          </label>
+          <button style={styles.button} onClick={saveProfile}>Save and continue</button>
+          {profileError && <div style={styles.error}>{profileError}</div>}
+          <button style={styles.link} onClick={signOut}>Sign out</button>
+        </section>
+      </main>
+    );
+  }
+
+  // Screen 3: the chat.
   return (
     <main style={styles.page}>
       <Header />
       <div style={styles.layout}>
         <aside style={styles.sidebar} aria-label="Chat history">
-          <button style={styles.newChat} onClick={startNewChat}>
-            + New chat
-          </button>
-          <p style={styles.historyNote}>Saved on this device only.</p>
-          {history.length === 0 && (
-            <p style={styles.panelEmpty}>Your conversations will appear here.</p>
-          )}
-          {history.map((s) => {
-            const g = GUIDES[s.guideId];
-            const isActive = s.id === activeId;
+          <button style={styles.newChat} onClick={startNewChat}>+ New chat</button>
+          {history.length === 0 && <p style={styles.panelEmpty}>Your conversations will appear here.</p>}
+          {history.map((c) => {
+            const g = GUIDES[c.guide_id];
+            const isActive = c.id === activeId;
             return (
-              <div
-                key={s.id}
-                style={{ ...styles.historyItem, ...(isActive ? styles.historyActive : {}) }}
-              >
-                <button style={styles.historyOpen} onClick={() => openSession(s)} title={s.title}>
-                  <span style={styles.historyTitle}>{s.title}</span>
+              <div key={c.id} style={{ ...styles.historyItem, ...(isActive ? styles.historyActive : {}) }}>
+                <button style={styles.historyOpen} onClick={() => openChat(c)} title={c.title}>
+                  <span style={styles.historyTitle}>{c.title}</span>
                   <span style={styles.historyMeta}>
-                    {g?.displayName} · {formatDate(s.updatedAt)}
+                    {g?.displayName} · {formatDate(c.updated_at)}
                   </span>
                 </button>
-                <button
-                  style={styles.deleteBtn}
-                  onClick={() => deleteSession(s.id)}
-                  aria-label="Delete conversation"
-                >
-                  ×
-                </button>
+                <button style={styles.deleteBtn} onClick={() => deleteChat(c.id)} aria-label="Delete conversation">×</button>
               </div>
             );
           })}
+
+          <div style={styles.sidebarFooter}>
+            <div style={styles.accountEmail}>{user.email ?? "Signed in"}</div>
+            <a href="/legal" style={styles.footerLink}>Privacy, Terms, Refund</a>
+            <button style={styles.footerLink} onClick={signOut}>Sign out</button>
+            <button style={styles.dangerLink} onClick={deleteAccount}>Delete my account</button>
+          </div>
         </aside>
 
         <div style={styles.main}>
@@ -268,9 +431,7 @@ export default function Home() {
                 {Object.values(GUIDES).map((g) => (
                   <button key={g.id} style={styles.guideCard} onClick={() => chooseGuide(g)}>
                     <strong style={{ fontSize: 17, color: "#8A4B2A" }}>{g.displayName}</strong>
-                    <span style={{ fontSize: 13, color: "#7A5C45" }}>
-                      {g.kind} · {g.gender}
-                    </span>
+                    <span style={{ fontSize: 13, color: "#7A5C45" }}>{g.kind} · {g.gender}</span>
                     <span style={{ fontSize: 14 }}>{ONE_LINE[g.id]}</span>
                   </button>
                 ))}
@@ -281,12 +442,8 @@ export default function Home() {
           {guide && (
             <>
               <div style={styles.topBar}>
-                <span>
-                  Talking with <strong>{guide.displayName}</strong>
-                </span>
-                <button style={styles.link} onClick={startNewChat}>
-                  Change guide
-                </button>
+                <span>Talking with <strong>{guide.displayName}</strong></span>
+                <button style={styles.link} onClick={startNewChat}>Change guide</button>
               </div>
 
               <section style={styles.chat} aria-live="polite">
@@ -300,13 +457,11 @@ export default function Home() {
                 {error && <div style={styles.error}>{error}</div>}
               </section>
 
-              <form
-                style={styles.form}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send();
-                }}
-              >
+              {remaining !== null && (
+                <p style={styles.count}>{remaining} free messages left today</p>
+              )}
+
+              <form style={styles.form} onSubmit={(e) => { e.preventDefault(); send(); }}>
                 <textarea
                   style={styles.textarea}
                   value={input}
@@ -321,13 +476,9 @@ export default function Home() {
                     }
                   }}
                 />
-                <button style={styles.button} type="submit" disabled={loading}>
-                  Send
-                </button>
+                <button style={styles.button} type="submit" disabled={loading}>Send</button>
               </form>
-              <p style={styles.count}>
-                {input.length} / {MAX_CHARS}
-              </p>
+              <p style={styles.count}>{input.length} / {MAX_CHARS}</p>
             </>
           )}
         </div>
@@ -335,9 +486,7 @@ export default function Home() {
         <aside style={styles.panel} aria-label="Relevant verses">
           <h3 style={styles.panelTitle}>Verses for this conversation</h3>
           {panel.length === 0 && (
-            <p style={styles.panelEmpty}>
-              Verses that fit what you share will appear here. Click one to read it.
-            </p>
+            <p style={styles.panelEmpty}>Verses that fit what you share will appear here. Click one to read it.</p>
           )}
           {panel.map((c) => (
             <button key={c.ref} style={styles.verseItem} onClick={() => setOpen(c)}>
@@ -350,14 +499,25 @@ export default function Home() {
         </aside>
       </div>
 
+      {showLimit && (
+        <div style={styles.overlay} role="dialog" aria-modal="true">
+          <div style={styles.modal}>
+            <h3 style={{ margin: "0 0 8px", color: "#8A4B2A" }}>You have reached today's free limit</h3>
+            <p style={styles.modalP}>
+              Your next message will be available in <strong>{formatCountdown(msLeft)}</strong>.
+            </p>
+            <p style={styles.modalNote}>Paid plans are available in the Android app soon.</p>
+            <button style={styles.button} onClick={() => setLimitUntil(null)}>OK</button>
+          </div>
+        </div>
+      )}
+
       {open && (
         <div style={styles.overlay} onClick={() => setOpen(null)} role="dialog" aria-modal="true">
           <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHead}>
               <strong style={{ color: "#2F6F73" }}>Bhagavad Gita {open.ref}</strong>
-              <button style={styles.close} onClick={() => setOpen(null)} aria-label="Close">
-                ×
-              </button>
+              <button style={styles.close} onClick={() => setOpen(null)} aria-label="Close">×</button>
             </div>
             <h4 style={styles.modalH4}>The verse, in plain words</h4>
             <p style={styles.modalP}>{open.layman}</p>
@@ -394,7 +554,7 @@ function Header() {
   );
 }
 
-// Warm, homely palette: cream, terracotta and peacock blue. Soothing for someone who is not feeling well.
+// Warm, homely palette: cream, terracotta and peacock blue.
 const styles: Record<string, CSSProperties> = {
   page: { maxWidth: 1180, margin: "0 auto", padding: 16, fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", minHeight: "100vh", display: "flex", flexDirection: "column", gap: 14, color: "#3D2B1F", background: "#FFF4E3" },
   header: { textAlign: "center", padding: "16px 12px", background: "#2F6F73", color: "#FFF8EE", borderRadius: 14 },
@@ -404,6 +564,11 @@ const styles: Record<string, CSSProperties> = {
   subtitleEn: { margin: "2px 0 0", color: "#CFE6E4", fontSize: 13 },
   card: { background: "#FFFDF8", borderRadius: 14, padding: 18, display: "flex", flexDirection: "column", gap: 10, lineHeight: 1.6, maxWidth: 720, margin: "0 auto", boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
   check: { display: "flex", gap: 8, alignItems: "flex-start", fontSize: 15, lineHeight: 1.5, cursor: "pointer" },
+  field: { display: "flex", flexDirection: "column", gap: 4, fontSize: 14 },
+  input: { padding: 10, fontSize: 16, borderRadius: 10, border: "1px solid #E8D5B5", background: "#FFFFFF", fontFamily: "inherit", color: "#3D2B1F", width: "100%", boxSizing: "border-box" },
+  emailRow: { display: "flex", gap: 8, alignItems: "center" },
+  orLine: { textAlign: "center", color: "#7A5C45", fontSize: 13 },
+  inlineLink: { color: "#2F6F73", fontWeight: 600 },
   h2: { margin: 0, fontSize: 20, color: "#2F6F73" },
   hint: { color: "#7A5C45", fontSize: 15, margin: 0, textAlign: "center" },
   grid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, width: "100%" },
@@ -411,13 +576,16 @@ const styles: Record<string, CSSProperties> = {
   layout: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" },
   sidebar: { flex: "0 1 230px", background: "#FFFDF8", borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 200, boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
   newChat: { padding: "10px 12px", fontSize: 15, borderRadius: 10, border: "none", background: "#2F6F73", color: "#FFF8EE", cursor: "pointer", fontWeight: 600, width: "100%" },
-  historyNote: { margin: "4px 2px 6px", fontSize: 12, color: "#7A5C45" },
   historyItem: { display: "flex", alignItems: "center", gap: 4, borderRadius: 10, padding: "2px 4px 2px 0" },
   historyActive: { background: "#FBEBCF" },
   historyOpen: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, background: "none", border: "none", textAlign: "left", cursor: "pointer", padding: "8px 8px", color: "#3D2B1F", fontFamily: "inherit" },
   historyTitle: { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14 },
   historyMeta: { fontSize: 11, color: "#7A5C45" },
   deleteBtn: { background: "none", border: "none", color: "#9B3D2A", cursor: "pointer", fontSize: 18, padding: "0 6px", lineHeight: 1 },
+  sidebarFooter: { marginTop: "auto", display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid #F0DCB8", paddingTop: 10 },
+  accountEmail: { fontSize: 12, color: "#7A5C45", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  footerLink: { background: "none", border: "none", color: "#2F6F73", cursor: "pointer", fontSize: 13, padding: 0, textAlign: "left", textDecoration: "none", fontFamily: "inherit" },
+  dangerLink: { background: "none", border: "none", color: "#9B3D2A", cursor: "pointer", fontSize: 13, padding: 0, textAlign: "left", fontFamily: "inherit" },
   main: { flex: "1 1 520px", display: "flex", flexDirection: "column", gap: 10, minWidth: 0 },
   topBar: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: "#7A5C45", background: "#FBEBCF", borderRadius: 12, padding: "8px 12px" },
   link: { background: "none", border: "none", color: "#2F6F73", textDecoration: "underline", cursor: "pointer", fontSize: 14, padding: 0, fontWeight: 600 },
@@ -434,10 +602,10 @@ const styles: Record<string, CSSProperties> = {
   panelEmpty: { margin: 0, fontSize: 13, color: "#7A5C45", lineHeight: 1.5 },
   verseItem: { display: "flex", flexDirection: "column", gap: 4, textAlign: "left", padding: 10, border: "1px solid #F0DCB8", borderRadius: 10, background: "#FFF9EE", cursor: "pointer" },
   overlay: { position: "fixed", inset: 0, background: "rgba(61, 43, 31, 0.45)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, zIndex: 50 },
-  modal: { background: "#FFFDF8", borderRadius: 16, padding: 20, maxWidth: 520, width: "100%", maxHeight: "85vh", overflowY: "auto", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" },
+  modal: { background: "#FFFDF8", borderRadius: 16, padding: 20, maxWidth: 520, width: "100%", maxHeight: "85vh", overflowY: "auto", boxShadow: "0 10px 30px rgba(0,0,0,0.2)", display: "flex", flexDirection: "column", gap: 8 },
   modalHead: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   close: { background: "none", border: "none", fontSize: 26, cursor: "pointer", color: "#7A5C45", lineHeight: 1 },
   modalH4: { margin: "14px 0 4px", fontSize: 14, color: "#8A4B2A" },
   modalP: { margin: 0, lineHeight: 1.7, fontSize: 15 },
-  modalNote: { marginTop: 16, fontSize: 12, color: "#7A5C45" },
+  modalNote: { marginTop: 8, fontSize: 12, color: "#7A5C45" },
 };
