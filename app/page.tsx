@@ -55,6 +55,8 @@ export default function Home() {
   const [aiUnderstood, setAiUnderstood] = useState(false);
   const [legalAgreed, setLegalAgreed] = useState(false);
   const [sentLink, setSentLink] = useState(false);
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [signInError, setSignInError] = useState<string | null>(null);
 
   // Profile form
@@ -164,6 +166,16 @@ export default function Home() {
     });
     if (err) setSignInError(`Could not send the link: ${err.message}`);
     else setSentLink(true);
+  }
+
+  async function verifyCode() {
+    setCodeError(null);
+    const { error: err } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: code,
+      type: "email",
+    });
+    if (err) setCodeError(`That code did not work: ${err.message}`);
   }
 
   async function saveProfile() {
@@ -343,7 +355,26 @@ export default function Home() {
           <div style={styles.orLine}>or sign in with email</div>
 
           {sentLink ? (
-            <p>We sent a sign-in link to {email}. Open it on this device to continue.</p>
+            <>
+              <p>We sent a 6-digit code to {email}. Enter it below.</p>
+              <div style={styles.emailRow}>
+                <input
+                  style={styles.input}
+                  inputMode="numeric"
+                  placeholder="6-digit code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                />
+                <button
+                  style={{ ...styles.button, opacity: code.length === 6 ? 1 : 0.5 }}
+                  disabled={code.length !== 6}
+                  onClick={verifyCode}
+                >
+                  Verify
+                </button>
+              </div>
+              {codeError && <div style={styles.error}>{codeError}</div>}
+            </>
           ) : (
             <div style={styles.emailRow}>
               <input
