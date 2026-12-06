@@ -36,7 +36,7 @@ We do not sell your data. We share it only with the service providers that run t
 - Google: sign-in, ads (free plan) and payments through Google Play (paid plans).
 
 Where data is stored
-On Supabase servers in Mumbai (ap-south-1).
+On Supabase servers in On Supabase servers in Seoul, South Korea (ap-northeast-2).
 
 How long we keep data
 - Chats and account: until you delete them.
