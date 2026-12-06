@@ -92,6 +92,15 @@ export default function Home() {
     setChats((data ?? []) as ChatRow[]);
   }
 
+  // If an email link lands on the home page with a sign-in code, finish signing in here.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("code");
+    if (!code) return;
+    supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+      if (!error) window.history.replaceState({}, "", "/");
+    });
+  }, [supabase]);
+
   // Session: restore on load and react to sign-in/out.
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
