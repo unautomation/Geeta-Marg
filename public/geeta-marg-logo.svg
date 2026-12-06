@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="210 112 590 153" role="img" aria-labelledby="title desc">
+  <title id="title">Geeta Marg AI</title>
+  <desc id="desc">A compact peacock feather, Geeta Marg AI wordmark, and a Krishna flute motif used as an underline.</desc>
+  <defs>
+    <linearGradient id="plume" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#176B75"/>
+      <stop offset=".32" stop-color="#138B82"/>
+      <stop offset=".68" stop-color="#075B72"/>
+      <stop offset="1" stop-color="#123B59"/>
+    </linearGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#B88A3E"/>
+      <stop offset=".5" stop-color="#F0CB78"/>
+      <stop offset="1" stop-color="#B88A3E"/>
+    </linearGradient>
+    <linearGradient id="eye" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2AB7A4"/>
+      <stop offset=".55" stop-color="#117E8A"/>
+      <stop offset="1" stop-color="#145073"/>
+    </linearGradient>
+    <radialGradient id="eyeGlow" cx="35%" cy="25%" r="80%">
+      <stop offset="0" stop-color="#42C5B0" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#125276" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="featherClip">
+      <path d="M190 344 C168 290 92 236 92 149 C92 80 132 37 190 37 C248 37 288 80 288 149 C288 236 212 290 190 344Z"/>
+    </clipPath>
+  </defs>
+
+  <rect x="215" y="117" width="580" height="143" rx="16" fill="#F6F2E7" stroke="#E5D8BC" stroke-width="2"/>
+
+  <!-- Reduced, close-set peacock plume -->
+  <g transform="translate(211.2 119) scale(0.32)">
+  <path d="M190 344 C168 290 92 236 92 149 C92 80 132 37 190 37 C248 37 288 80 288 149 C288 236 212 290 190 344Z" fill="url(#plume)"/>
+  <g clip-path="url(#featherClip)" fill="none" stroke-linecap="round">
+    <path d="M108 187 C131 238 160 270 190 304 C220 270 249 238 272 187" stroke="#36B5A1" stroke-width="14" opacity=".14"/>
+    <path d="M118 102 C145 71 163 59 190 55 C217 59 235 71 262 102" stroke="#70D0B4" stroke-width="5" opacity=".2"/>
+    <path d="M190 61 C190 136 190 241 190 329" stroke="#63C3B0" stroke-width="7" opacity=".34"/>
+  </g>
+
+  <!-- One half of each barb set; the other half is an exact reflection -->
+  <g fill="none" stroke="#9AD9C8" stroke-linecap="round" opacity=".82">
+    <g stroke-width="3.2">
+      <path d="M184 281 C156 253 133 224 116 194"/>
+      <path d="M177 246 C150 222 128 196 111 168"/>
+      <path d="M171 207 C146 184 126 158 116 132"/>
+      <path d="M168 164 C148 142 136 119 130 96"/>
+    </g>
+    <g stroke-width="1.8" opacity=".72">
+      <path d="M178 300 C150 276 128 249 108 218"/>
+      <path d="M166 226 C143 204 124 179 113 151"/>
+      <path d="M161 185 C143 165 129 142 121 117"/>
+      <path d="M161 142 C149 122 143 102 142 82"/>
+    </g>
+  </g>
+  <g transform="translate(380 0) scale(-1 1)" fill="none" stroke="#9AD9C8" stroke-linecap="round" opacity=".82">
+    <g stroke-width="3.2">
+      <path d="M184 281 C156 253 133 224 116 194"/>
+      <path d="M177 246 C150 222 128 196 111 168"/>
+      <path d="M171 207 C146 184 126 158 116 132"/>
+      <path d="M168 164 C148 142 136 119 130 96"/>
+    </g>
+    <g stroke-width="1.8" opacity=".72">
+      <path d="M178 300 C150 276 128 249 108 218"/>
+      <path d="M166 226 C143 204 124 179 113 151"/>
+      <path d="M161 185 C143 165 129 142 121 117"/>
+      <path d="M161 142 C149 122 143 102 142 82"/>
+    </g>
+  </g>
+
+  <!-- Concentric feather eye, with subtle natural highlight -->
+  <ellipse cx="190" cy="153" rx="49" ry="67" fill="#C39143"/>
+  <ellipse cx="190" cy="153" rx="43" ry="60" fill="#E8D9A6"/>
+  <ellipse cx="190" cy="153" rx="36" ry="52" fill="#176B75"/>
+  <ellipse cx="190" cy="153" rx="31" ry="46" fill="url(#eye)"/>
+  <ellipse cx="190" cy="153" rx="31" ry="46" fill="url(#eyeGlow)"/>
+  <ellipse cx="190" cy="153" rx="17" ry="29" fill="#102541"/>
+  <ellipse cx="190" cy="153" rx="10" ry="20" fill="#123B59"/>
+  <circle cx="186" cy="141" r="4" fill="#F4D58A" opacity=".9"/>
+
+  <!-- Shaft stays inside the plume at both ends -->
+  <path d="M190 329 C190 294 190 260 190 220" fill="none" stroke="url(#shaft)" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M190 86 C190 76 190 66 190 53" fill="none" stroke="url(#shaft)" stroke-width="4.5" stroke-linecap="round"/>
+
+  </g>
+
+  <!-- Close-set wordmark with Krishna flute detail -->
+  <text x="325" y="195" fill="#102541" font-family="Georgia, 'Times New Roman', serif" font-size="78" font-weight="600" letter-spacing="-1.4">Geeta Marg</text>
+  <text x="320" y="228" fill="#087D78" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" letter-spacing="3">AI</text>
+  <g aria-label="Krishna flute motif" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M365 224 H773" stroke="#C39143" stroke-width="8"/>
+    <path d="M375 217 V231 M763 217 V231" stroke="#E8C975" stroke-width="2.5"/>
+    <circle cx="400" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="450" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="500" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="550" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="600" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="650" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="700" cy="224" r="2.8" fill="#102541" stroke="none"/><circle cx="750" cy="224" r="2.8" fill="#102541" stroke="none"/>
+  </g>
+</svg>
+
+
+
+
+
+
+
+
+
