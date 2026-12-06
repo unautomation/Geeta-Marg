@@ -138,7 +138,7 @@ export default function Home() {
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
-    if (err) setSignInError("Google sign-in could not start. Please try again.");
+    if (err) setSignInError(`Google sign-in could not start: ${err.message}`);
   }
 
   async function signInWithEmail() {
@@ -153,7 +153,7 @@ export default function Home() {
       email: address,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
-    if (err) setSignInError("Could not send the link. Please try again.");
+    if (err) setSignInError(`Could not send the link: ${err.message}`);
     else setSentLink(true);
   }
 
