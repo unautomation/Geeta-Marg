@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { GUIDES, Guide, GuideId } from "@/lib/guides";
 import type { VerseCard } from "@/lib/verse_lookup";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
+import AdSlot from "@/components/AdSlot";
 
 type Message = { role: "user" | "assistant"; content: string };
 type ChatRow = { id: string; guide_id: GuideId; title: string; updated_at: string };
@@ -76,6 +77,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [limitMax, setLimitMax] = useState<number | null>(null);
   const [limitUntil, setLimitUntil] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [open, setOpen] = useState<VerseCard | null>(null);
@@ -301,6 +303,7 @@ export default function Home() {
       setMessages([...next, { role: "assistant", content: data.reply }]);
       if (data.chatId) setActiveId(data.chatId);
       if (typeof data.remaining === "number") setRemaining(data.remaining);
+      if (typeof data.limit === "number") setLimitMax(data.limit);
       if (Array.isArray(data.panel)) {
         setPanel((prev) => {
           const seen = new Set(prev.map((c) => c.ref));
@@ -394,6 +397,7 @@ export default function Home() {
             </div>
           )}
           {signInError && <div style={styles.error}>{signInError}</div>}
+          <AdSlot />
         </section>
       </main>
     );
@@ -458,8 +462,7 @@ export default function Home() {
           <div style={styles.sidebarFooter}>
             <div style={styles.accountEmail}>{user.email ?? "Signed in"}</div>
             <a href="/legal" style={styles.footerLink}>Privacy, Terms, Refund</a>
-            <button style={styles.footerLink} onClick={signOut}>Sign out</button>
-            <button style={styles.dangerLink} onClick={deleteAccount}>Delete my account</button>
+            <a href="/settings" style={styles.footerLink}>Settings</a>
           </div>
         </aside>
 
@@ -498,7 +501,7 @@ export default function Home() {
               </section>
 
               {remaining !== null && (
-                <p style={styles.count}>{remaining} free messages left today</p>
+                <p style={styles.count}>Message {limitMax !== null && remaining !== null ? limitMax - remaining : 0} of {limitMax ?? "∞"} today</p>
               )}
 
               <form style={styles.form} onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -519,6 +522,7 @@ export default function Home() {
                 <button style={styles.button} type="submit" disabled={loading}>Send</button>
               </form>
               <p style={styles.count}>{input.length} / {MAX_CHARS}</p>
+              <AdSlot />
             </>
           )}
         </div>
@@ -586,9 +590,11 @@ export default function Home() {
 function Header() {
   return (
     <header style={styles.header}>
-      <div style={styles.lotus} aria-hidden="true">ॐ</div>
-      <h1 style={styles.title}>Geeta Marg AI</h1>
-      <p style={styles.subtitle}>मन की बात कहिए, शांत मार्ग पाइए</p>
+      <div style={{ background: "#FFF8EE", borderRadius: 14, padding: "10px 16px", margin: "0 auto", maxWidth: 460 }}>
+        <img src="/geeta-marg-logo.svg" alt="Geeta Marg AI" style={{ display: "block", width: "100%", height: "auto" }} />
+      </div>
+      
+      
       <p style={styles.subtitleEn}>Share what's on your mind, and find a calm path.</p>
     </header>
   );

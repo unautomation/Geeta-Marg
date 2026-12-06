@@ -62,7 +62,7 @@ export const GUIDES: Record<GuideId, Guide> = {
   },
   "counsellor-male": {
     id: "counsellor-male",
-    displayName: "Counselling Guide Nikhil Varma",
+    displayName: "Counselling Guide Arjun Mehta",
     kind: "Counselling Guide",
     gender: "male",
     card: {
@@ -72,11 +72,11 @@ export const GUIDES: Record<GuideId, Guide> = {
       values: ["clear thinking", "personal responsibility", "achievable next steps", "respect for the person's choices"],
       avoid: [...sharedAvoid, "Do not use clinical or diagnostic language."],
     },
-    intro: "I am Nikhil Varma, an AI guide. Tell me what is going on, in your own words. We will work through it together.",
+    intro: "I am Arjun Mehta, an AI guide. Tell me what is going on, in your own words. We will work through it together.",
   },
   "counsellor-female": {
     id: "counsellor-female",
-    displayName: "Counselling Guide Ritika Sen",
+    displayName: "Counselling Guide Emily Carter",
     kind: "Counselling Guide",
     gender: "female",
     card: {
@@ -86,7 +86,7 @@ export const GUIDES: Record<GuideId, Guide> = {
       values: ["emotional honesty", "self-compassion", "healthy boundaries", "practical progress at the person's pace"],
       avoid: [...sharedAvoid, "Do not claim to be a licensed therapist or counsellor."],
     },
-    intro: "I am Ritika Sen, an AI guide. Share whatever is on your mind. There is no rush.",
+    intro: "I am Emily Carter, an AI guide. Share whatever is on your mind. There is no rush.",
   },
 };
 

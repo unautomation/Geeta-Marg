@@ -109,7 +109,7 @@ export async function POST(req: Request) {
   const modeLine =
     mode === "listen" ? "CURRENT MODE: LISTEN. The person asked not to be advised. Reflect, validate and invite more. Do not offer options or ask whether they want ideas." :
     mode === "advice" ? "CURRENT MODE: ADVICE. The person asked for help. Give your honest read and concrete options." :
-    "CURRENT MODE: UNKNOWN. Ask once, gently, whether they want to be heard or want ideas, unless it is already clear.";
+    "CURRENT MODE: UNKNOWN. Respond to what they said: reflect it in their own words, then ask one open question about what matters most to them right now. Do not ask whether they want to be heard or want ideas.";
 
   const card = guide.card;
   const persona = [
@@ -176,5 +176,6 @@ export async function POST(req: Request) {
     panel,
     chatId,
     remaining: limit.remaining,
+    limit: limit.limit,
   });
 }

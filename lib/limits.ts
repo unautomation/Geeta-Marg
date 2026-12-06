@@ -7,8 +7,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // null means unlimited.
 export const PLAN_LIMITS: Record<string, number | null> = {
   free: 12,
-  plus: 75,
-  unlimited: null,
+  premium: 75,
+  pro: null,
 };
 
 export type LimitCheck = {
