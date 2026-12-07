@@ -102,21 +102,51 @@ async function callAnthropic(system: string, messages: ChatMessage[], opts: Call
 
 // Free tier for public testing with friends (daily limits apply).
 // Groq uses the same request format as OpenAI. Do not use for real users' personal data.
+// Free-tier limits are per model, so when one model hits its limit (HTTP 429) or is unavailable,
+// we fall back to the next model in the chain. Same account, same key; only the model changes.
+// Override the chain in Vercel with GROQ_FALLBACK_MODELS (comma separated).
+const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b", "llama-3.1-8b-instant"];
+
+function groqChain(primary: string): string[] {
+  const extra = (process.env.GROQ_FALLBACK_MODELS ?? DEFAULT_FALLBACKS.join(","))
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return [primary, ...extra.filter((m) => m !== primary)];
+}
+
 async function callGroq(system: string, messages: ChatMessage[], opts: CallOptions): Promise<string> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new ProviderError(500, "Missing GROQ_API_KEY in .env.local.");
-  const model = opts.model ?? process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model,
-      max_tokens: opts.maxTokens ?? 1200,
-      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
-      messages: [{ role: "system", content: system }, ...messages],
-    }),
-  });
-  if (!res.ok) throw new ProviderError(res.status, await res.text());
-  const data = await res.json();
-  return (data.choices?.[0]?.message?.content ?? "").trim();
+  const primary = opts.model ?? process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  // Small helper calls (Mind Prism, memory) pass their own model and only fall back to the 8B model.
+  const chain = opts.model ? [primary, "llama-3.1-8b-instant"].filter((m, i, a) => a.indexOf(m) === i) : groqChain(primary);
+
+  let last: ProviderError | null = null;
+  for (const model of chain) {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model,
+        max_tokens: opts.maxTokens ?? 1200,
+        ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+        messages: [{ role: "system", content: system }, ...messages],
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text = (data.choices?.[0]?.message?.content ?? "").trim();
+      if (text) {
+        if (model !== primary) console.warn(`Groq fallback used: ${primary} -> ${model}`);
+        return text;
+      }
+      last = new ProviderError(502, `Empty reply from ${model}`);
+      continue;
+    }
+    last = new ProviderError(res.status, await res.text());
+    // Try the next model only for limit / availability problems. A bad key (401) will not improve.
+    if (![404, 413, 429, 498, 500, 502, 503].includes(res.status)) break;
+  }
+  throw last ?? new ProviderError(500, "Groq call failed");
 }
