@@ -1,0 +1,152 @@
+// Geeta Marg: Mind Prism.
+// Reads each user message for emotion, clarity of the problem, intent and engagement,
+// then decides how the guide should respond (CLARIFY, ADVISE, DIRECT, FOLLOW or LISTEN).
+// Every reading is logged to Supabase (prism_readings) so the weekly review can learn
+// which patterns lead to boredom, anger or a good outcome.
+
+import { generateReply, type ChatMessage } from "@/lib/provider";
+
+export type Clarity = "vague" | "partial" | "clear";
+export type Engagement = "engaged" | "short" | "disengaging";
+export type Mode = "clarify" | "advise" | "direct" | "follow" | "listen";
+
+export type PrismReading = {
+  emotion: string;      // calm, sad, angry, anxious, confused, hurt, hopeful, frustrated_with_bot, bored
+  intensity: number;    // 1 to 5
+  clarity: Clarity;     // how well we understand the problem so far
+  intent: string;       // vent, advice, direct_answer, decision, info, chat
+  engagement: Engagement;
+  problem: string;      // the problem in at most 25 words, or ""
+  source: "model" | "rules";
+};
+
+// Small fast model for the reading. Override with PRISM_MODEL in Vercel if Groq renames it.
+const PRISM_MODEL = process.env.PRISM_MODEL ?? "llama-3.1-8b-instant";
+
+const PRISM_PROMPT = `You analyse a conversation between a person and a guidance app. You do not reply to the person.
+Return only a JSON object with exactly these keys:
+"emotion": one of "calm", "sad", "angry", "anxious", "confused", "hurt", "hopeful", "frustrated_with_bot", "bored"
+"intensity": a number from 1 (mild) to 5 (very strong)
+"clarity": "vague" if we do not yet know what actually happened (for example "my wife fights with me and doesn't listen");
+           "partial" if we know the situation but not the one fact needed to advise well;
+           "clear" if we know who is involved, what happened and what the person wants (for example "we fought about trip planning, I am short on budget but she wants to travel")
+"intent": one of "vent", "advice", "direct_answer", "decision", "info", "chat"
+"engagement": "engaged" (full sentences, sharing), "short" (replies of one to four words), or "disengaging" (irritated with the app, bored, wants it to stop asking questions)
+"problem": the person's problem in at most 25 words using their words, or "" if unknown
+Judge clarity from the WHOLE conversation, not only the last message.
+Use "frustrated_with_bot" when the person is annoyed with the app itself (for example "you ask too many questions", "why don't you tell me").`;
+
+// Hard signals that override the model. These are cheap, instant and never fail.
+const WANTS_ANSWER =
+  /(just tell me|you tell me|tell me (that|what|how|one)|why don'?t you (tell|give|say)|give me (one|an? |the |some)|too many questions|ask(ing)? too many|stop asking|enough questions|had i known|why would i be here|that'?s why i'?m here|aap (hi )?batao|aap bataiye|bas batao|seedha batao|sawal mat|सीधा बताओ|आप बताओ|आप ही बताओ|सवाल मत)/i;
+
+const NO_ADVICE =
+  /(don'?t want advice|dont want advice|no advice|just (need to )?(say|talk|share|vent)|just listen|only listen|सिर्फ सुन|सलाह नहीं|बस सुन)/i;
+
+const ASKS_HELP =
+  /(what should i do|what do i do|what can i do|how do i|how can i|how should i|help me|any (ideas|advice|solution)|suggest|solution|kya karu|kya karun|kya kare|kya karna|upay|क्या करूं|क्या करूँ|क्या करना|उपाय)/i;
+
+const OFFERED_CHOICE_WORDS = /(option|which (of these|one)|first one|second one|two ideas|these ideas|choose|pick)/i;
+const OFFERED_CHOICE_LETTERS = /(^|\s|\*)[AB][.):]\**\s/m; // "A." / "**B.**" style lists, capital letters only
+const offeredChoice = (s: string) => OFFERED_CHOICE_WORDS.test(s) || OFFERED_CHOICE_LETTERS.test(s);
+
+const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+// Ask the small model for a reading. If it fails, fall back to rules only, so chat never breaks.
+export async function readPrism(messages: ChatMessage[]): Promise<PrismReading> {
+  const transcript = messages
+    .slice(-10)
+    .map((m) => `${m.role === "user" ? "PERSON" : "APP"}: ${m.content.slice(0, 600)}`)
+    .join("\n");
+  try {
+    const raw = await generateReply(
+      PRISM_PROMPT,
+      [{ role: "user", content: `Conversation:\n${transcript}\n\nReturn the JSON for the PERSON's current state.` }],
+      { model: PRISM_MODEL, maxTokens: 200, json: true }
+    );
+    const j = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim());
+    const clarity: Clarity = ["vague", "partial", "clear"].includes(j.clarity) ? j.clarity : "partial";
+    const engagement: Engagement = ["engaged", "short", "disengaging"].includes(j.engagement) ? j.engagement : "engaged";
+    return {
+      emotion: String(j.emotion ?? "calm").slice(0, 30),
+      intensity: Math.min(5, Math.max(1, Number(j.intensity) || 2)),
+      clarity,
+      intent: String(j.intent ?? "chat").slice(0, 30),
+      engagement,
+      problem: String(j.problem ?? "").slice(0, 200),
+      source: "model",
+    };
+  } catch (err) {
+    console.error("Mind Prism fell back to rules:", String(err).slice(0, 200));
+    const last = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    return {
+      emotion: "calm",
+      intensity: 2,
+      clarity: wordCount(last) >= 20 ? "clear" : "partial",
+      intent: ASKS_HELP.test(last) ? "advice" : "chat",
+      engagement: wordCount(last) <= 4 ? "short" : "engaged",
+      problem: "",
+      source: "rules",
+    };
+  }
+}
+
+// How many clarifying questions the guide has already asked in this chat.
+export function countQuestions(messages: ChatMessage[]): number {
+  return messages.filter((m) => m.role === "assistant" && m.content.includes("?")).length;
+}
+
+// Decide the response mode. Hard signals first, then the reading, then the question budget.
+export function decideMode(messages: ChatMessage[], p: PrismReading): Mode {
+  const userTexts = messages.filter((m) => m.role === "user").map((m) => m.content);
+  const last = userTexts[userTexts.length - 1] ?? "";
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
+  const asked = countQuestions(messages);
+
+  // 1. The person asked not to be advised.
+  if (NO_ADVICE.test(userTexts.join(" ")) && !ASKS_HELP.test(last) && !WANTS_ANSWER.test(last)) return "listen";
+
+  // 2. The person is annoyed with questions or wants a straight answer.
+  if (WANTS_ANSWER.test(last) || p.engagement === "disengaging" || p.emotion === "frustrated_with_bot" || p.emotion === "bored") {
+    return "direct";
+  }
+
+  // 3. The person picked an option or gave a short answer to a choice we offered.
+  if (wordCount(last) <= 4 && offeredChoice(lastAssistant)) return "follow";
+
+  // 4. Short answers after we have already asked something: stop asking, guide.
+  if (p.engagement === "short" && asked >= 1) return "advise";
+
+  // 5. Clarity decides the rest. The question budget depends on how clear the problem is.
+  if (p.clarity === "clear") return "advise";
+  if (p.clarity === "partial") return asked >= 1 ? "advise" : ASKS_HELP.test(last) ? "advise" : "clarify";
+  return asked >= 2 ? "advise" : "clarify"; // vague
+}
+
+// The instruction line the guide receives for each mode.
+export function modeInstruction(mode: Mode, p: PrismReading): string {
+  const state = `PERSON'S STATE: feeling ${p.emotion} (${p.intensity}/5)${p.problem ? `; problem so far: "${p.problem}"` : ""}.`;
+  switch (mode) {
+    case "clarify":
+      return `${state}
+CURRENT MODE: CLARIFY. The problem is still too vague to advise well. Acknowledge the feeling in one warm sentence using their words. Then ask ONE specific factual question that unlocks the advice, such as what exactly happened, when, or about what. Do not ask how they feel or what they need. No advice yet. Keep it under 60 words.`;
+    case "advise":
+      return `${state}
+CURRENT MODE: ADVISE. You understand enough. Give elaborate, practical guidance of 180 to 300 words:
+1. Your honest read of what is really going on underneath, in one or two sentences.
+2. A clear plan of 3 to 5 numbered steps, each specific: what to do, when, and how.
+3. The exact words they can say, where a conversation is involved.
+4. One teaching from the Gita in your own words, connected to their situation.
+5. What to do if it does not work, or if the other person reacts badly.
+End with no question, or one short optional check-in at most.`;
+    case "direct":
+      return `${state}
+CURRENT MODE: DIRECT. The person wants an answer, not questions. If they seem annoyed, acknowledge it in a few words (for example "Fair enough, here it is."). Then give the complete answer at once. If they asked for one option or one line, give exactly one, fully worked out. Do NOT ask any question in this reply.`;
+    case "follow":
+      return `${state}
+CURRENT MODE: FOLLOW. The person has chosen. Do not ask how they will do it. Give the full how-to for their choice: when to do it, how to start, the exact words to say, and what to do if it goes badly. 120 to 250 words. End with an encouraging line, not a question.`;
+    case "listen":
+      return `${state}
+CURRENT MODE: LISTEN. The person asked not to be advised. Reflect what they said in their words, validate it, and gently invite them to share more. No options, no advice. 2 to 4 sentences.`;
+  }
+}

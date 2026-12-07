@@ -4,26 +4,15 @@ import { retrieveVerses, groundingBlock } from "@/lib/retrieve";
 import { getGuide, DISCLOSURE } from "@/lib/guides";
 import { generateReply, ProviderError } from "@/lib/provider";
 import { verseCard } from "@/lib/verse_lookup";
-import { createUserClient } from "@/lib/supabase/server";
+import { createUserClient, createAdminClient } from "@/lib/supabase/server";
 import { checkLimit, recordMessage, MAX_MESSAGE_CHARS } from "@/lib/limits";
+import { readPrism, decideMode, modeInstruction, countQuestions } from "@/lib/prism";
+import { getMemory, refreshMemory, shouldRefresh, memoryBlock } from "@/lib/memory";
+import { getActiveRules, rulesBlock, logPrism } from "@/lib/learning";
 
 export const runtime = "nodejs";
 
 type Message = { role: "user" | "assistant"; content: string };
-
-// Detects how the person wants to be helped, from their own words.
-// "advice" if the latest message asks for ideas, "listen" if they asked not to be advised, else "unknown".
-function detectMode(userTexts: string[]): "listen" | "advice" | "unknown" {
-  const last = (userTexts[userTexts.length - 1] ?? "").toLowerCase();
-  const all = userTexts.join(" ").toLowerCase();
-  if (/(what should i do|what do i do|how do i|kya karu|kya karun|क्या करूं|क्या करूँ|क्या करना|any ideas|suggest)/.test(last)) {
-    return "advice";
-  }
-  if (/(don'?t want advice|dont want advice|no advice|just (need to )?(say|talk|share|listen)|just listen|only listen|सिर्फ सुन|सलाह नहीं|बस सुन)/.test(all)) {
-    return "listen";
-  }
-  return "unknown";
-}
 
 function isAdult(dob: string): boolean {
   const birth = new Date(dob);
@@ -94,22 +83,27 @@ export async function POST(req: Request) {
     );
   }
 
-  // 6. Build the reply, grounded in verses, as before.
+  // 6. Conversation, verses and side panel, as before.
   const messages = raw.slice(-12).map((m) => ({
     role: m.role,
     content: String(m.content).slice(0, MAX_MESSAGE_CHARS),
   }));
+  const userTurn = raw.filter((m) => m.role === "user").length;
 
   const replyVerses = retrieveVerses(lastText, 3);
   const allUserText = messages.filter((m) => m.role === "user").map((m) => m.content).join(" ");
   const panelRefs = retrieveVerses(allUserText, 5).map((v) => v.ref);
   const panel = panelRefs.map((r) => verseCard(r)).filter(Boolean);
 
-  const mode = detectMode(messages.filter((m) => m.role === "user").map((m) => m.content));
-  const modeLine =
-    mode === "listen" ? "CURRENT MODE: LISTEN. The person asked not to be advised. Reflect, validate and invite more. Do not offer options or ask whether they want ideas." :
-    mode === "advice" ? "CURRENT MODE: ADVICE. The person asked for help. Give your honest read and concrete options." :
-    "CURRENT MODE: UNKNOWN. Respond to what they said: reflect it in their own words, then ask one open question about what matters most to them right now. Do not ask whether they want to be heard or want ideas.";
+  // 7. Mind Prism + memory + learned rules, in parallel (none of them can break the chat).
+  const admin = createAdminClient();
+  const [prism, memory, rules] = await Promise.all([
+    readPrism(messages),
+    getMemory(admin, user.id).catch(() => null),
+    getActiveRules(admin),
+  ]);
+  const mode = decideMode(messages, prism);
+  const questionsAsked = countQuestions(messages);
 
   const card = guide.card;
   const persona = [
@@ -119,17 +113,29 @@ export async function POST(req: Request) {
     `WHEN THEY ONLY WANT TO BE HEARD: ${card.listening}`,
     `WHAT YOU VALUE: ${card.values.join("; ")}.`,
     `YOU NEVER: ${card.avoid.join(" ")}`,
-    modeLine,
     `If asked who you are, say: "${DISCLOSURE}"`,
   ].join("\n");
 
-  const system = `${SYSTEM_PROMPT}\n\n${persona}\n\n${groundingBlock(replyVerses)}`;
+  const system = [
+    SYSTEM_PROMPT,
+    persona,
+    rulesBlock(rules),
+    memoryBlock(memory),
+    modeInstruction(mode, prism),
+    mode === "clarify" ? "" : groundingBlock(replyVerses),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
-  // 7. Call the model.
+  // 8. Call the model. Update the user's memory at the same time (it uses the conversation so far).
   let reply: string;
+  const memoryJob = shouldRefresh(userTurn, prism)
+    ? refreshMemory(admin, user.id, memory, messages)
+    : Promise.resolve();
   try {
-    reply = await generateReply(system, messages);
+    reply = await generateReply(system, messages, { maxTokens: mode === "clarify" ? 300 : 1200 });
   } catch (err) {
+    await memoryJob;
     const status = err instanceof ProviderError ? err.status : 500;
     const detail = err instanceof ProviderError ? err.detail : String(err);
     console.error("Model provider error:", status, detail);
@@ -147,10 +153,10 @@ export async function POST(req: Request) {
     );
   }
 
-  // 8. Count the message only now that a reply exists.
+  // 9. Count the message only now that a reply exists.
   await recordMessage(user.id);
 
-  // 9. Save the chat and both messages to the user's account.
+  // 10. Save the chat and both messages to the user's account.
   let chatId = body.chatId ?? null;
   if (!chatId) {
     const { data: chat } = await supabase
@@ -168,6 +174,12 @@ export async function POST(req: Request) {
       { chat_id: chatId, user_id: user.id, role: "assistant", content: reply },
     ]);
   }
+
+  // 11. Log the Mind Prism reading for the weekly review, and let the memory update finish.
+  await Promise.all([
+    logPrism(admin, { userId: user.id, chatId, turn: userTurn, mode, questionsAsked, p: prism }),
+    memoryJob,
+  ]);
 
   return NextResponse.json({
     reply,

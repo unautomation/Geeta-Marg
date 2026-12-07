@@ -26,7 +26,12 @@ Why we use your data
 - To meet our legal obligations.
 
 Sensitive conversations
-Chats may include personal or emotional details. We use them only to produce the replies you ask for, and not for advertising.
+Chats may include personal or emotional details. We use them to produce the replies you ask for and to improve the guides (see below), never for advertising.
+
+How Geeta Marg learns and remembers
+- Memory (on by default): to guide you better over time, the app keeps a short private note about you: your ongoing situation and how you like to be guided (for example, "prefers direct, detailed answers"). It never records phone numbers, addresses, ID numbers, or bank or card details. You can ask to view, edit, switch off or delete this note at any time by emailing unautomation.ops@gmail.com; a control in Settings is being added.
+- Understanding your messages: for each message, the app automatically estimates your mood, how clear the problem is, and whether you want to be heard, advised or given a direct answer. This decides how the guide replies, and is stored with your account.
+- Improving the app: we review conversations, these estimates and any ratings you give, with names and identifying details removed, to improve how the guides respond for everyone. Improvements are written as general rules and never contain your personal details. Your conversations are not used to train or retrain any AI model.
 
 Who we share data with
 We do not sell your data. We share it only with the service providers that run the app:
@@ -36,7 +41,7 @@ We do not sell your data. We share it only with the service providers that run t
 - Google: sign-in, ads (free plan) and payments through Google Play (paid plans).
 
 Where data is stored
-On Supabase servers in On Supabase servers in Seoul, South Korea (ap-northeast-2).
+On Supabase servers in Seoul, South Korea (ap-northeast-2).
 
 How long we keep data
 - Chats and account: until you delete them.
@@ -102,7 +107,7 @@ To delete your account and all data:
 1. In the app, go to Settings and choose "Delete my account." Or
 2. Email unautomation.ops@gmail.com with the subject "Delete my data" from the email address on your account.
 
-What gets deleted: your account, chats and usage records, within 30 days.
+What gets deleted: your account, chats, usage records, memory note, message estimates and ratings, within 30 days.
 
 Subscriptions: deleting your account does not cancel a Google Play subscription. Cancel it in Google Play first.
 
