@@ -132,19 +132,19 @@ export function modeInstruction(mode: Mode, p: PrismReading): string {
 CURRENT MODE: CLARIFY. The problem is still too vague to advise well. Acknowledge the feeling in one warm sentence using their words. Then ask ONE specific factual question that unlocks the advice, such as what exactly happened, when, or about what. Do not ask how they feel or what they need. No advice yet. Keep it under 60 words.`;
     case "advise":
       return `${state}
-CURRENT MODE: ADVISE. You understand enough. Give elaborate, practical guidance of 180 to 300 words:
-1. Your honest read of what is really going on underneath, in one or two sentences.
-2. A clear plan of 3 to 5 numbered steps, each specific: what to do, when, and how.
-3. The exact words they can say, where a conversation is involved.
-4. One teaching from the Gita in your own words, connected to their situation.
-5. What to do if it does not work, or if the other person reacts badly.
-End with no question, or one short optional check-in at most.`;
+CURRENT MODE: ADVISE. You understand enough. Give a SHORT, clear answer of 90 to 150 words. People read this on a phone; long replies bore them.
+1. One sentence: your honest read of what is really going on.
+2. Three numbered steps, one line each: what to do, when, how.
+3. One line they can say, in quotes, if a conversation is involved.
+4. One sentence with a teaching from the Gita, in your own words, tied to their situation.
+5. End with one short offer, for example: "Want the exact words for the whole talk, or a plan B if it goes badly?"
+No headings, no bold, no sub-bullets. If the person's notes say they like detailed answers, you may go up to 220 words.`;
     case "direct":
       return `${state}
-CURRENT MODE: DIRECT. The person wants an answer, not questions. If they seem annoyed, acknowledge it in a few words (for example "Fair enough, here it is."). Then give the complete answer at once. If they asked for one option or one line, give exactly one, fully worked out. Do NOT ask any question in this reply.`;
+CURRENT MODE: DIRECT. The person wants an answer, not questions. If they seem annoyed, acknowledge it in a few words (for example "Fair enough, here it is."). Then give the complete answer at once, in under 150 words. If they asked for one option or one line, give exactly one, fully worked out. Do NOT ask any question in this reply.`;
     case "follow":
       return `${state}
-CURRENT MODE: FOLLOW. The person has chosen. Do not ask how they will do it. Give the full how-to for their choice: when to do it, how to start, the exact words to say, and what to do if it goes badly. 120 to 250 words. End with an encouraging line, not a question.`;
+CURRENT MODE: FOLLOW. The person has chosen. Do not ask how they will do it. Give the how-to for their choice: when to do it, how to start, the exact words to say, and what to do if it goes badly. 100 to 180 words, short numbered steps, no headings. End with an encouraging line, not a question.`;
     case "listen":
       return `${state}
 CURRENT MODE: LISTEN. The person asked not to be advised. Reflect what they said in their words, validate it, and gently invite them to share more. No options, no advice. 2 to 4 sentences.`;
