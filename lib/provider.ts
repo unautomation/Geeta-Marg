@@ -28,7 +28,18 @@ export async function generateReply(
   if (provider === "ollama") return callOllama(system, messages, opts);
   if (provider === "openai") return callOpenAI(system, messages, opts);
   if (provider === "anthropic") return callAnthropic(system, messages, opts);
-  if (provider === "groq") return callGroq(system, messages, opts);
+  if (provider === "groq") {
+    try {
+      return await callGroq(system, messages, opts);
+    } catch (err) {
+      // Groq is out of free capacity or down: try the backup providers with the SAME system prompt and
+      // the SAME conversation history, so the new model continues the chat with full context.
+      // Small helper calls (Mind Prism, memory) have their own fallbacks and are not retried here.
+      const retryable = err instanceof ProviderError && [404, 413, 429, 498, 500, 502, 503].includes(err.status);
+      if (!retryable || opts.model) throw err;
+      return callBackups(system, messages, opts, err as ProviderError);
+    }
+  }
   throw new ProviderError(500, `Unknown LLM_PROVIDER "${provider}". Use ollama, groq, openai or anthropic.`);
 }
 
@@ -149,4 +160,59 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
     if (![404, 413, 429, 498, 500, 502, 503].includes(res.status)) break;
   }
   throw last ?? new ProviderError(500, "Groq call failed");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Backup providers, tried in order after every Groq model has failed. Each is skipped if its key is
+// not set in Vercel. Both speak the OpenAI chat format, so the full system prompt and conversation
+// history are passed unchanged.
+type Backup = { name: string; url: string; key?: string; model: string };
+
+function backups(): Backup[] {
+  const list: Backup[] = [
+    {
+      name: "cerebras",
+      url: "https://api.cerebras.ai/v1/chat/completions",
+      key: process.env.CEREBRAS_API_KEY,
+      model: process.env.CEREBRAS_MODEL ?? "gpt-oss-120b",
+    },
+    {
+      name: "cloudflare",
+      url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? ""}/ai/v1/chat/completions`,
+      key: process.env.CLOUDFLARE_ACCOUNT_ID ? process.env.CLOUDFLARE_API_TOKEN : undefined,
+      model: process.env.CLOUDFLARE_MODEL ?? "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    },
+  ];
+  return list.filter((b) => !!b.key);
+}
+
+async function callBackups(system: string, messages: ChatMessage[], opts: CallOptions, first: ProviderError): Promise<string> {
+  let last: ProviderError = first;
+  for (const b of backups()) {
+    try {
+      const res = await fetch(b.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${b.key}` },
+        body: JSON.stringify({
+          model: b.model,
+          max_tokens: opts.maxTokens ?? 1200,
+          messages: [{ role: "system", content: system }, ...messages],
+        }),
+      });
+      if (!res.ok) {
+        last = new ProviderError(res.status, `${b.name}: ${(await res.text()).slice(0, 300)}`);
+        continue;
+      }
+      const data = await res.json();
+      const text = (data.choices?.[0]?.message?.content ?? "").trim();
+      if (text) {
+        console.warn(`Backup provider used: ${b.name} (${b.model})`);
+        return text;
+      }
+      last = new ProviderError(502, `${b.name}: empty reply`);
+    } catch (e) {
+      last = new ProviderError(503, `${b.name}: ${String(e).slice(0, 200)}`);
+    }
+  }
+  throw last;
 }

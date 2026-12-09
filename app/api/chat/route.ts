@@ -84,7 +84,7 @@ export async function POST(req: Request) {
   }
 
   // 6. Conversation, verses and side panel, as before.
-  const messages = raw.slice(-12).map((m) => ({
+  const messages = raw.slice(-24).map((m) => ({
     role: m.role,
     content: String(m.content).slice(0, MAX_MESSAGE_CHARS),
   }));
