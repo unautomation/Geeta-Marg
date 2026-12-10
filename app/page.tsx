@@ -6,6 +6,8 @@ import { GUIDES, Guide, GuideId } from "@/lib/guides";
 import type { VerseCard } from "@/lib/verse_lookup";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import AdSlot from "@/components/AdSlot";
+import MicButton from "@/components/MicButton";
+import ReplyTools from "@/components/ReplyTools";
 
 type Message = { role: "user" | "assistant"; content: string };
 type ChatRow = { id: string; guide_id: GuideId; title: string; updated_at: string };
@@ -494,6 +496,7 @@ export default function Home() {
                 {messages.map((m, i) => (
                   <div key={i} style={m.role === "user" ? styles.userBubble : styles.botBubble}>
                     {m.content}
+                    {m.role === "assistant" && <ReplyTools text={m.content} guideName={guide.displayName} />}
                   </div>
                 ))}
                 {loading && <div style={styles.botBubble}>…</div>}
@@ -519,6 +522,7 @@ export default function Home() {
                     }
                   }}
                 />
+                <MicButton onText={(t) => setInput((prev) => (prev ? `${prev} ${t}` : t).slice(0, MAX_CHARS))} />
                 <button style={styles.button} type="submit" disabled={loading}>Send</button>
               </form>
               <p style={styles.count}>{input.length} / {MAX_CHARS}</p>

@@ -1,14 +1,22 @@
 import type { ReactNode } from "react";
+import PwaRegister from "@/components/PwaRegister";
 
 export const metadata = {
   title: "Geeta Marg",
   description: "Life questions answered with the Bhagavad Gita, with chapter and verse.",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
 };
+
+export const viewport = { themeColor: "#8A4B2A" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0, background: "#fffdf8" }}>{children}</body>
+      <body style={{ margin: 0, background: "#fffdf8" }}>
+        {children}
+        <PwaRegister />
+      </body>
     </html>
   );
 }

@@ -9,6 +9,7 @@ import { checkLimit, recordMessage, MAX_MESSAGE_CHARS } from "@/lib/limits";
 import { readPrism, decideMode, modeInstruction, countQuestions } from "@/lib/prism";
 import { getMemory, refreshMemory, shouldRefresh, memoryBlock } from "@/lib/memory";
 import { getActiveRules, rulesBlock, logPrism } from "@/lib/learning";
+import { detectLanguage, languageInstruction } from "@/lib/language";
 
 export const runtime = "nodejs";
 
@@ -122,6 +123,7 @@ export async function POST(req: Request) {
     rulesBlock(rules),
     memoryBlock(memory),
     modeInstruction(mode, prism),
+    languageInstruction(detectLanguage(lastText)),
     mode === "clarify" ? "" : groundingBlock(replyVerses),
   ]
     .filter(Boolean)

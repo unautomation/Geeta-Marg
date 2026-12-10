@@ -1,0 +1,145 @@
+"use client";
+// Tools under each guide reply: Listen (built-in voices, free) and Share (a branded image card
+// for WhatsApp/Instagram, plus a plain-text fallback).
+import { useEffect, useState } from "react";
+
+const SITE = "geeta-marg-sus6.vercel.app";
+
+function isDevanagari(s: string) {
+  return /[ऀ-ॿ]/.test(s);
+}
+
+function stripMarkdown(s: string) {
+  return s.replace(/\*\*|__|\*|#+\s/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// Draws a 1080x1350 card: title, the reply text (trimmed to fit), and the site name.
+async function makeCard(text: string, guideName: string): Promise<Blob | null> {
+  const W = 1080, H = 1350, PAD = 90;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#FFF6E8");
+  g.addColorStop(1, "#F3E2C7");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#C9A46A";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(40, 40, W - 80, H - 80);
+
+  ctx.fillStyle = "#8A4B2A";
+  ctx.font = "600 44px Georgia, serif";
+  ctx.fillText("Geeta Marg", PAD, 160);
+  ctx.fillStyle = "#7A5C45";
+  ctx.font = "28px system-ui, sans-serif";
+  ctx.fillText(`Guidance from ${guideName}`, PAD, 210);
+
+  // Wrap text
+  const body = stripMarkdown(text);
+  ctx.fillStyle = "#3D2B1F";
+  const size = body.length > 700 ? 34 : body.length > 400 ? 38 : 44;
+  ctx.font = `${size}px Georgia, "Noto Serif Devanagari", serif`;
+  const lineH = size * 1.45;
+  const maxW = W - PAD * 2;
+  const maxLines = Math.floor((H - 330 - 200) / lineH);
+  const lines: string[] = [];
+  for (const para of body.split(/\n+/)) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxW && line) {
+        lines.push(line);
+        line = word;
+      } else line = test;
+    }
+    if (line) lines.push(line);
+    lines.push("");
+  }
+  let shown = lines.slice(0, maxLines);
+  if (lines.filter(Boolean).length > shown.filter(Boolean).length) {
+    shown = shown.slice(0, -1).concat("…");
+  }
+  shown.forEach((l, i) => ctx.fillText(l, PAD, 330 + i * lineH));
+
+  ctx.fillStyle = "#8A4B2A";
+  ctx.font = "600 32px system-ui, sans-serif";
+  ctx.fillText(`Ask your own question free: ${SITE}`, PAD, H - 110);
+
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+}
+
+export default function ReplyTools({ text, guideName }: { text: string; guideName: string }) {
+  const [speaking, setSpeaking] = useState(false);
+  const [canSpeak, setCanSpeak] = useState(false);
+
+  useEffect(() => {
+    setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window);
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+  }, []);
+
+  function listen() {
+    const synth = window.speechSynthesis;
+    if (speaking) {
+      synth.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(stripMarkdown(text));
+    u.lang = isDevanagari(text) ? "hi-IN" : "en-IN";
+    const voice = synth.getVoices().find((v) => v.lang === u.lang) ?? synth.getVoices().find((v) => v.lang.startsWith(u.lang.slice(0, 2)));
+    if (voice) u.voice = voice;
+    u.rate = 0.95;
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    synth.cancel();
+    synth.speak(u);
+    setSpeaking(true);
+  }
+
+  async function share() {
+    const blob = await makeCard(text, guideName);
+    const caption = `${stripMarkdown(text).slice(0, 280)}…\n\nAsk your own question free: https://${SITE}`;
+    if (blob) {
+      const file = new File([blob], "geeta-marg.png", { type: "image/png" });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (nav.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text: caption });
+          return;
+        } catch {
+          return; // user cancelled
+        }
+      }
+      // Desktop fallback: download the card and open WhatsApp with the text.
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "geeta-marg.png";
+      a.click();
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(caption)}`, "_blank");
+  }
+
+  const btn = {
+    border: "1px solid #E6D7C3", background: "#FFFDF8", color: "#8A4B2A", borderRadius: 999,
+    padding: "4px 12px", fontSize: 13, cursor: "pointer",
+  } as const;
+
+  return (
+    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+      {canSpeak && (
+        <button type="button" style={btn} onClick={listen}>
+          {speaking ? "■ Stop" : "🔊 Listen"}
+        </button>
+      )}
+      <button type="button" style={btn} onClick={share}>
+        ↗ Share
+      </button>
+    </div>
+  );
+}
