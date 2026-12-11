@@ -10,6 +10,8 @@ import MicButton from "@/components/MicButton";
 import ReplyTools from "@/components/ReplyTools";
 import VoiceChat from "@/components/VoiceChat";
 import Streak from "@/components/Streak";
+import VerseOfDay from "@/components/VerseOfDay";
+import { loadPinned, togglePinned } from "@/lib/pinned";
 import { loadSaved, toggleSaved } from "@/lib/saved";
 
 type Message = { role: "user" | "assistant"; content: string };
@@ -88,14 +90,16 @@ export default function Home() {
   const [open, setOpen] = useState<VerseCard | null>(null);
   const [saved, setSaved] = useState<VerseCard[]>([]);
   const [streakKey, setStreakKey] = useState(0);
+  const [pinned, setPinned] = useState<string[]>([]);
 
   useEffect(() => {
     setSaved(loadSaved());
+    setPinned(loadPinned());
   }, []);
 
   const guide: Guide | null = guideId ? GUIDES[guideId] : null;
   const canSignIn = aiUnderstood && legalAgreed;
-  const history = chats;
+  const history = [...chats].sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)));
   const msLeft = limitUntil ? new Date(limitUntil).getTime() - now : 0;
   const showLimit = msLeft > 0;
 
@@ -478,9 +482,10 @@ export default function Home() {
                 <button style={styles.historyOpen} onClick={() => openChat(c)} title={c.title}>
                   <span style={styles.historyTitle}>{c.title}</span>
                   <span style={styles.historyMeta}>
-                    {g?.displayName} · {formatDate(c.updated_at)}
+                    {pinned.includes(c.id) ? "📌 " : ""}{g?.displayName} · {formatDate(c.updated_at)}
                   </span>
                 </button>
+                <button style={{ ...styles.deleteBtn, fontSize: 14, opacity: pinned.includes(c.id) ? 1 : 0.5 }} onClick={() => setPinned(togglePinned(c.id))} aria-label={pinned.includes(c.id) ? "Unpin conversation" : "Pin conversation"} title={pinned.includes(c.id) ? "Unpin" : "Pin"}>📌</button>
                 <button style={styles.deleteBtn} onClick={() => renameChat(c)} aria-label="Rename conversation" title="Rename">✎</button>
                 <button style={styles.deleteBtn} onClick={() => deleteChat(c.id)} aria-label="Delete conversation" title="Delete">×</button>
               </div>
@@ -508,6 +513,7 @@ export default function Home() {
         <div style={styles.main}>
           {!guide && (
             <>
+              <VerseOfDay onOpen={(v) => setOpen(v)} />
               <p style={styles.hint}>Choose the guide you would like to talk with.</p>
               <div style={styles.grid}>
                 {Object.values(GUIDES).map((g) => (

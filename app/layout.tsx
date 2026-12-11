@@ -5,7 +5,7 @@ export const metadata = {
   title: "Geeta Marg",
   description: "Life questions answered with the Bhagavad Gita, with chapter and verse.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+  icons: { icon: "/icon-192.png", apple: "/apple-icon.png" },
 };
 
 export const viewport = { themeColor: "#8A4B2A" };
