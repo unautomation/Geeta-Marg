@@ -76,25 +76,33 @@ export default function VerseOfDay({ onOpen }: { onOpen?: (v: VerseCard) => void
   const [v, setV] = useState<Vod | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
 
   useEffect(() => {
     fetch("/api/verse-of-day").then((r) => (r.ok ? r.json() : null)).then(setV).catch(() => {});
   }, []);
 
-  async function share() {
+  // Build the story image in advance: phones only open the share menu if share()
+  // runs straight from the tap, with no waiting in between.
+  useEffect(() => {
+    if (!v?.layman) return;
+    makeStory(v).then((b) => b && setFile(new File([b], `geeta-marg-verse-${v.date}.png`, { type: "image/png" })));
+  }, [v]);
+
+  function share() {
     if (!v) return;
-    setBusy(true); setNote(null);
-    try {
-      const blob = await makeStory(v);
-      if (!blob) return;
-      const file = new File([blob], `geeta-marg-verse-${v.date}.png`, { type: "image/png" });
-      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-      if (nav.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], text: `Verse of the day: Gita ${v.ref}. https://${SITE}` }); } catch { /* cancelled */ }
-      } else {
-        setNote("Story sharing works on your phone. Open Geeta Marg on your phone to post it to WhatsApp Status or Instagram.");
-      }
-    } finally { setBusy(false); }
+    setNote(null);
+    if (!file) { setBusy(true); setNote("Preparing the image, tap again in a second."); setTimeout(() => setBusy(false), 800); return; }
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    if (nav.share && nav.canShare?.({ files: [file] })) {
+      nav.share({ files: [file], title: "Verse of the day", text: `Gita ${v.ref} · https://${SITE}` }).catch((e: unknown) => {
+        if ((e as { name?: string })?.name !== "AbortError") setNote("Your phone blocked sharing here. Open Geeta Marg in Chrome or Safari (not inside WhatsApp/Instagram) and try again.");
+      });
+      return;
+    }
+    setNote(/Android|iPhone|iPad/i.test(navigator.userAgent)
+      ? "Sharing images isn't supported inside this browser. Open Geeta Marg in Chrome (Android) or Safari (iPhone), or install the app."
+      : "Story sharing works on phones. Open Geeta Marg on your phone to post to WhatsApp Status, Instagram or Facebook.");
   }
 
   if (!v || !v.layman) return null;
@@ -105,7 +113,7 @@ export default function VerseOfDay({ onOpen }: { onOpen?: (v: VerseCard) => void
         {v.layman}
       </button>
       <button type="button" onClick={share} disabled={busy} style={{ background: "#E8C98A", color: "#06302F", border: "none", borderRadius: 999, padding: "7px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-        {busy ? "Preparing…" : "↗ Share to Status / Story"}
+        {busy || !file ? "Preparing…" : "↗ Share to Status / Story"}
       </button>
       {note && <div style={{ fontSize: 12, marginTop: 8, color: "#CFE3DF" }}>{note}</div>}
     </div>

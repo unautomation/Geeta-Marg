@@ -8,7 +8,7 @@ export const metadata = {
   icons: { icon: "/icon-192.png", apple: "/apple-icon.png" },
 };
 
-export const viewport = { themeColor: "#8A4B2A" };
+export const viewport = { themeColor: "#8A4B2A", width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

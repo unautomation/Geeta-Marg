@@ -91,6 +91,8 @@ export default function Home() {
   const [saved, setSaved] = useState<VerseCard[]>([]);
   const [streakKey, setStreakKey] = useState(0);
   const [pinned, setPinned] = useState<string[]>([]);
+  const [drawer, setDrawer] = useState(false);
+  const [picker, setPicker] = useState(false);
 
   useEffect(() => {
     setSaved(loadSaved());
@@ -181,7 +183,7 @@ export default function Home() {
       email: address,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
-    if (err) setSignInError(`Could not send the link: ${err.message}`);
+    if (err) setSignInError(`Could not send the code: ${err.message}`);
     else setSentLink(true);
   }
 
@@ -243,6 +245,7 @@ export default function Home() {
   }
 
   function startNewChat() {
+    setDrawer(false);
     setActiveId(null);
     setGuideId(null);
     setMessages([]);
@@ -251,6 +254,8 @@ export default function Home() {
   }
 
   function chooseGuide(g: Guide) {
+    setPicker(false);
+    setDrawer(false);
     setActiveId(null);
     setGuideId(g.id);
     setMessages([]);
@@ -259,6 +264,7 @@ export default function Home() {
   }
 
   async function openChat(c: ChatRow) {
+    setDrawer(false);
     setActiveId(c.id);
     setGuideId(c.guide_id);
     setPanel([]);
@@ -385,11 +391,11 @@ export default function Home() {
             Continue with Google
           </button>
 
-          <div style={styles.orLine}>or sign in with email</div>
+          <div style={styles.orLine}>or sign up / sign in with your email (we send a 6-digit code)</div>
 
           {sentLink ? (
             <>
-              <p>We sent a 6-digit code to {email}. Enter it below.</p>
+              <p>We sent a 6-digit code to {email}. Enter it below. Check spam if it doesn't arrive in a minute.</p>
               <div style={styles.emailRow}>
                 <input
                   style={styles.input}
@@ -407,6 +413,7 @@ export default function Home() {
                 </button>
               </div>
               {codeError && <div style={styles.error}>{codeError}</div>}
+              <button style={styles.link} onClick={() => { setSentLink(false); setCode(""); }}>Use a different email or resend</button>
             </>
           ) : (
             <div style={styles.emailRow}>
@@ -422,7 +429,7 @@ export default function Home() {
                 disabled={!canSignIn}
                 onClick={signInWithEmail}
               >
-                Send link
+                Send code
               </button>
             </div>
           )}
@@ -468,9 +475,15 @@ export default function Home() {
   // Screen 3: the chat.
   return (
     <main style={styles.page}>
-      <Header />
+      <div style={styles.appBar}>
+        <button style={styles.iconBtn} onClick={() => { setDrawer((d) => !d); setPicker(false); }} aria-label="Open chat history" title="Chats">☰</button>
+        <img src="/icon-192.png" alt="" style={{ width: 30, height: 30, borderRadius: 8 }} />
+        <strong style={{ flex: 1, color: "#FFF8EE", fontSize: 17 }}>Geeta Marg{guide ? ` · ${guide.displayName}` : ""}</strong>
+        <button style={styles.iconBtn} onClick={() => { setPicker((p) => !p); setDrawer(false); }} aria-label="Choose your guide" title="Choose guide">🧑‍🏫</button>
+      </div>
+      {drawer && <div style={styles.backdrop} onClick={() => setDrawer(false)} />}
       <div style={styles.layout}>
-        <aside style={styles.sidebar} aria-label="Chat history">
+        <aside style={{ ...styles.sidebar, ...styles.drawer, transform: drawer ? "translateX(0)" : "translateX(-105%)" }} aria-label="Chat history" aria-hidden={!drawer}>
           <button style={styles.newChat} onClick={startNewChat}>+ New chat</button>
           <Streak supabase={supabase} refreshKey={streakKey} />
           {history.length === 0 && <p style={styles.panelEmpty}>Your conversations will appear here.</p>}
@@ -505,6 +518,7 @@ export default function Home() {
 
           <div style={styles.sidebarFooter}>
             <div style={styles.accountEmail}>{user.email ?? "Signed in"}</div>
+            <a href="/about" style={styles.footerLink}>About · Support · Contact</a>
             <a href="/legal" style={styles.footerLink}>Privacy, Terms, Refund</a>
             <a href="/settings" style={styles.footerLink}>Settings</a>
           </div>
@@ -514,16 +528,8 @@ export default function Home() {
           {!guide && (
             <>
               <VerseOfDay onOpen={(v) => setOpen(v)} />
-              <p style={styles.hint}>Choose the guide you would like to talk with.</p>
-              <div style={styles.grid}>
-                {Object.values(GUIDES).map((g) => (
-                  <button key={g.id} style={styles.guideCard} onClick={() => chooseGuide(g)}>
-                    <strong style={{ fontSize: 17, color: "#8A4B2A" }}>{g.displayName}</strong>
-                    <span style={{ fontSize: 13, color: "#7A5C45" }}>{g.kind} · {g.gender}</span>
-                    <span style={{ fontSize: 14 }}>{ONE_LINE[g.id]}</span>
-                  </button>
-                ))}
-              </div>
+              <button style={{ ...styles.button, alignSelf: "center" }} onClick={() => setPicker(true)}>🧑‍🏫 Choose your guide</button>
+              <p style={styles.hint}>Or open ☰ to continue an earlier conversation.</p>
             </>
           )}
 
@@ -531,7 +537,7 @@ export default function Home() {
             <>
               <div style={styles.topBar}>
                 <span>Talking with <strong>{guide.displayName}</strong></span>
-                <button style={styles.link} onClick={startNewChat}>Change guide</button>
+                <button style={styles.link} onClick={() => setPicker(true)}>Change guide</button>
               </div>
 
               <section style={styles.chat} aria-live="polite">
@@ -570,7 +576,6 @@ export default function Home() {
                 <button style={styles.button} type="submit" disabled={loading}>Send</button>
               </form>
               <p style={styles.count}>{input.length} / {MAX_CHARS}</p>
-              <AdSlot />
             </>
           )}
         </div>
@@ -590,6 +595,28 @@ export default function Home() {
           ))}
         </aside>
       </div>
+
+      <div style={styles.adBar}><AdSlot /></div>
+
+      {picker && (
+        <div style={styles.overlay} role="dialog" aria-modal="true" onClick={() => setPicker(false)}>
+          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modalHead}>
+              <strong style={{ color: "#8A4B2A", fontSize: 17 }}>Choose your guide</strong>
+              <button style={styles.close} onClick={() => setPicker(false)} aria-label="Close">×</button>
+            </div>
+            <div style={styles.grid}>
+                {Object.values(GUIDES).map((g) => (
+                  <button key={g.id} style={styles.guideCard} onClick={() => chooseGuide(g)}>
+                    <strong style={{ fontSize: 17, color: "#8A4B2A" }}>{g.displayName}</strong>
+                    <span style={{ fontSize: 13, color: "#7A5C45" }}>{g.kind} · {g.gender}</span>
+                    <span style={{ fontSize: 14 }}>{ONE_LINE[g.id]}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showLimit && (
         <div style={styles.overlay} role="dialog" aria-modal="true">
@@ -676,7 +703,12 @@ const styles: Record<string, CSSProperties> = {
   h2: { margin: 0, fontSize: 20, color: "#2F6F73" },
   hint: { color: "#7A5C45", fontSize: 15, margin: 0, textAlign: "center" },
   grid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, width: "100%" },
-  guideCard: { display: "flex", flexDirection: "column", gap: 6, textAlign: "left", padding: 14, border: "none", borderRadius: 14, background: "#FFFDF8", cursor: "pointer", boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
+  guideCard: { display: "flex", flexDirection: "column", gap: 6, textAlign: "left", padding: 14, border: "1px solid #F0DCB8", borderRadius: 14, background: "#FFFDF8", cursor: "pointer", boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
+  appBar: { display: "flex", alignItems: "center", gap: 10, background: "#2F6F73", borderRadius: 14, padding: "8px 10px", position: "sticky", top: 0, zIndex: 30 },
+  iconBtn: { background: "rgba(255,248,238,0.15)", border: "none", color: "#FFF8EE", fontSize: 20, width: 40, height: 40, borderRadius: 10, cursor: "pointer", lineHeight: 1 },
+  backdrop: { position: "fixed", inset: 0, background: "rgba(61,43,31,0.35)", zIndex: 40 },
+  drawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: 290, maxWidth: "85vw", zIndex: 45, borderRadius: "0 14px 14px 0", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "4px 0 20px rgba(0,0,0,0.15)" },
+  adBar: { marginTop: "auto" },
   layout: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" },
   sidebar: { flex: "0 1 230px", background: "#FFFDF8", borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 200, boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
   newChat: { padding: "10px 12px", fontSize: 15, borderRadius: 10, border: "none", background: "#2F6F73", color: "#FFF8EE", cursor: "pointer", fontWeight: 600, width: "100%" },

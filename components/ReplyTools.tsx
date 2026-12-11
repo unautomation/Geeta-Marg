@@ -14,7 +14,7 @@ function stripMarkdown(s: string) {
 }
 
 // Draws a 1080x1350 card: title, the reply text (trimmed to fit), and the site name.
-async function makeCard(text: string, guideName: string): Promise<Blob | null> {
+function makeCard(text: string, guideName: string): Blob | null {
   const W = 1080, H = 1350, PAD = 90;
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -69,7 +69,11 @@ async function makeCard(text: string, guideName: string): Promise<Blob | null> {
   ctx.font = "600 32px system-ui, sans-serif";
   ctx.fillText(`Ask your own question free: ${SITE}`, PAD, H - 110);
 
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/png"));
+  // Synchronous on purpose: the share menu only opens if share() follows the tap immediately.
+  const data = atob(canvas.toDataURL("image/png").split(",")[1]);
+  const bytes = new Uint8Array(data.length);
+  for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+  return new Blob([bytes], { type: "image/png" });
 }
 
 export default function ReplyTools({ text, guideName }: { text: string; guideName: string }) {
@@ -102,19 +106,15 @@ export default function ReplyTools({ text, guideName }: { text: string; guideNam
     setSpeaking(true);
   }
 
-  async function share() {
-    const blob = await makeCard(text, guideName);
+  function share() {
+    const blob = makeCard(text, guideName);
     const caption = `${stripMarkdown(text).slice(0, 280)}…\n\nAsk your own question free: https://${SITE}`;
     if (blob) {
       const file = new File([blob], "geeta-marg.png", { type: "image/png" });
       const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
       if (nav.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], text: caption });
-          return;
-        } catch {
-          return; // user cancelled
-        }
+        navigator.share({ files: [file], text: caption }).catch(() => {});
+        return;
       }
       // Desktop fallback: download the card and open WhatsApp with the text.
       const a = document.createElement("a");
