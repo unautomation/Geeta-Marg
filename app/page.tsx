@@ -8,6 +8,9 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 import AdSlot from "@/components/AdSlot";
 import MicButton from "@/components/MicButton";
 import ReplyTools from "@/components/ReplyTools";
+import VoiceChat from "@/components/VoiceChat";
+import Streak from "@/components/Streak";
+import { loadSaved, toggleSaved } from "@/lib/saved";
 
 type Message = { role: "user" | "assistant"; content: string };
 type ChatRow = { id: string; guide_id: GuideId; title: string; updated_at: string };
@@ -83,6 +86,12 @@ export default function Home() {
   const [limitUntil, setLimitUntil] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [open, setOpen] = useState<VerseCard | null>(null);
+  const [saved, setSaved] = useState<VerseCard[]>([]);
+  const [streakKey, setStreakKey] = useState(0);
+
+  useEffect(() => {
+    setSaved(loadSaved());
+  }, []);
 
   const guide: Guide | null = guideId ? GUIDES[guideId] : null;
   const canSignIn = aiUnderstood && legalAgreed;
@@ -256,6 +265,18 @@ export default function Home() {
       .eq("chat_id", c.id)
       .order("created_at", { ascending: true });
     setMessages((data ?? []) as Message[]);
+    const res = await fetch(`/api/verses?chatId=${encodeURIComponent(c.id)}`);
+    if (res.ok) {
+      const v = await res.json();
+      if (Array.isArray(v.panel)) setPanel(v.panel as VerseCard[]);
+    }
+  }
+
+  async function renameChat(c: ChatRow) {
+    const title = window.prompt("Rename this conversation", c.title)?.trim();
+    if (!title || title === c.title) return;
+    await supabase.from("chats").update({ title: title.slice(0, 80) }).eq("id", c.id);
+    await loadChats();
   }
 
   async function deleteChat(id: string) {
@@ -265,12 +286,12 @@ export default function Home() {
     await loadChats();
   }
 
-  async function send() {
-    const text = input.trim();
-    if (!text || loading || !guide) return;
+  async function send(override?: string): Promise<string | null> {
+    const text = (override ?? input).trim();
+    if (!text || loading || !guide) return null;
     if (text.length > MAX_CHARS) {
       setError(`Please shorten your message to ${MAX_CHARS} characters.`);
-      return;
+      return null;
     }
 
     const before = messages;
@@ -293,13 +314,13 @@ export default function Home() {
         setInput(text);
         setLimitUntil(data.resetsAt ?? null);
         setRemaining(0);
-        return;
+        return null;
       }
       if (!res.ok) {
         setMessages(before);
         setInput(text);
         setError(data.error ?? "Something went wrong.");
-        return;
+        return null;
       }
 
       setMessages([...next, { role: "assistant", content: data.reply }]);
@@ -314,10 +335,13 @@ export default function Home() {
         });
       }
       await loadChats();
+      setStreakKey((k) => k + 1);
+      return data.reply as string;
     } catch {
       setMessages(before);
       setInput(text);
       setError("Network problem. Please check your connection.");
+      return null;
     } finally {
       setLoading(false);
     }
@@ -444,6 +468,7 @@ export default function Home() {
       <div style={styles.layout}>
         <aside style={styles.sidebar} aria-label="Chat history">
           <button style={styles.newChat} onClick={startNewChat}>+ New chat</button>
+          <Streak supabase={supabase} refreshKey={streakKey} />
           {history.length === 0 && <p style={styles.panelEmpty}>Your conversations will appear here.</p>}
           {history.map((c) => {
             const g = GUIDES[c.guide_id];
@@ -456,10 +481,22 @@ export default function Home() {
                     {g?.displayName} · {formatDate(c.updated_at)}
                   </span>
                 </button>
-                <button style={styles.deleteBtn} onClick={() => deleteChat(c.id)} aria-label="Delete conversation">×</button>
+                <button style={styles.deleteBtn} onClick={() => renameChat(c)} aria-label="Rename conversation" title="Rename">✎</button>
+                <button style={styles.deleteBtn} onClick={() => deleteChat(c.id)} aria-label="Delete conversation" title="Delete">×</button>
               </div>
             );
           })}
+
+          {saved.length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#8A4B2A", margin: "6px 4px" }}>★ Saved verses</div>
+              {saved.slice(0, 12).map((v) => (
+                <button key={v.ref} style={styles.historyOpen} onClick={() => setOpen(v)}>
+                  <span style={styles.historyTitle}>Gita {v.ref}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div style={styles.sidebarFooter}>
             <div style={styles.accountEmail}>{user.email ?? "Signed in"}</div>
@@ -507,6 +544,7 @@ export default function Home() {
                 <p style={styles.count}>Message {limitMax !== null && remaining !== null ? limitMax - remaining : 0} of {limitMax ?? "∞"} today</p>
               )}
 
+              <VoiceChat onUtterance={(t) => send(t)} />
               <form style={styles.form} onSubmit={(e) => { e.preventDefault(); send(); }}>
                 <textarea
                   style={styles.textarea}
@@ -565,7 +603,17 @@ export default function Home() {
           <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHead}>
               <strong style={{ color: "#2F6F73" }}>Bhagavad Gita {open.ref}</strong>
-              <button style={styles.close} onClick={() => setOpen(null)} aria-label="Close">×</button>
+              <span style={{ display: "flex", gap: 6 }}>
+                <button
+                  style={styles.close}
+                  onClick={() => setSaved(toggleSaved(open))}
+                  aria-label="Save verse"
+                  title={saved.some((v) => v.ref === open.ref) ? "Remove from saved" : "Save verse"}
+                >
+                  {saved.some((v) => v.ref === open.ref) ? "★" : "☆"}
+                </button>
+                <button style={styles.close} onClick={() => setOpen(null)} aria-label="Close">×</button>
+              </span>
             </div>
             <h4 style={styles.modalH4}>The verse, in plain words</h4>
             <p style={styles.modalP}>{open.layman}</p>
