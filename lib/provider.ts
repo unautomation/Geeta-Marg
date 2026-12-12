@@ -118,7 +118,10 @@ async function callAnthropic(system: string, messages: ChatMessage[], opts: Call
 // Free-tier limits are per model, so when one model hits its limit (HTTP 429) or is unavailable,
 // we fall back to the next model in the chain. Same account, same key; only the model changes.
 // Override the chain in Vercel with GROQ_FALLBACK_MODELS (comma separated).
-const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b", "llama-3.1-8b-instant"];
+const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+
+// Models Groq reported as not found (retired) on this server instance; skipped until the next deploy.
+const DEAD_MODELS = new Set<string>();
 
 function groqChain(primary: string): string[] {
   const extra = (process.env.GROQ_FALLBACK_MODELS ?? DEFAULT_FALLBACKS.join(","))
@@ -132,8 +135,13 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new ProviderError(500, "Missing GROQ_API_KEY in .env.local.");
   const primary = opts.model ?? process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
-  // Small helper calls (Mind Prism, memory) pass their own model and only fall back to the 8B model.
-  const chain = opts.model ? [primary, "llama-3.1-8b-instant"].filter((m, i, a) => a.indexOf(m) === i) : groqChain(primary);
+  // Helper calls (Mind Prism, memory, verse picking, predictions) ask for a small model first, then fall back
+  // to the main chat model, so a retired helper model can never silently switch those features off.
+  const mainModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  const chain = (opts.model
+    ? [opts.model, process.env.GROQ_HELPER_MODEL ?? "", ...groqChain(mainModel)]
+    : groqChain(primary)
+  ).filter((m, i, a) => m && a.indexOf(m) === i && !DEAD_MODELS.has(m));
 
   let last: ProviderError | null = null;
   for (const model of chain) {
@@ -159,6 +167,7 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
       continue;
     }
     last = new ProviderError(res.status, await res.text());
+    if (res.status === 404) { DEAD_MODELS.add(model); console.warn(`Groq model not available, skipping from now on: ${model}`); }
     // Try the next model only for limit / availability problems. A bad key (401) will not improve.
     if (![404, 413, 429, 498, 500, 502, 503].includes(res.status)) break;
   }
