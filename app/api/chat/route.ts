@@ -10,6 +10,8 @@ import { readPrism, decideMode, modeInstruction, countQuestions } from "@/lib/pr
 import { getMemory, refreshMemory, shouldRefresh, memoryBlock } from "@/lib/memory";
 import { getActiveRules, rulesBlock, logPrism } from "@/lib/learning";
 import { detectLanguage, languageInstruction } from "@/lib/language";
+import { encryptText } from "@/lib/crypto";
+import { getInsights, insightsBlock, predictReaction, resolvePrediction, logPrediction } from "@/lib/insights";
 
 export const runtime = "nodejs";
 
@@ -98,11 +100,14 @@ export async function POST(req: Request) {
 
   // 7. Mind Prism + memory + learned rules, in parallel (none of them can break the chat).
   const admin = createAdminClient();
-  const [prism, memory, rules] = await Promise.all([
+  const [prism, memory, rules, insights] = await Promise.all([
     readPrism(messages),
     getMemory(admin, user.id).catch(() => null),
     getActiveRules(admin),
+    getInsights(admin, user.id).catch(() => null),
   ]);
+  // Close last turn's prediction with what the person actually did.
+  const resolveJob = resolvePrediction(admin, user.id, body.chatId ?? null, userTurn, prism);
   const mode = decideMode(messages, prism);
   const questionsAsked = countQuestions(messages);
 
@@ -122,6 +127,7 @@ export async function POST(req: Request) {
     persona,
     rulesBlock(rules),
     memoryBlock(memory),
+    insightsBlock(insights),
     modeInstruction(mode, prism),
     languageInstruction(detectLanguage(lastText)),
     mode === "clarify" ? "" : replyVerses.length ? groundingBlock(replyVerses) : "The person has not described a specific problem yet. Do not quote or cite any Gita verse in this reply; respond warmly and invite them to share what is on their mind.",
@@ -163,7 +169,7 @@ export async function POST(req: Request) {
   if (!chatId) {
     const { data: chat } = await supabase
       .from("chats")
-      .insert({ user_id: user.id, guide_id: guide.id, title: lastText.slice(0, 40) })
+      .insert({ user_id: user.id, guide_id: guide.id, title: encryptText(lastText.slice(0, 40)) })
       .select("id")
       .single();
     chatId = chat?.id ?? null;
@@ -172,8 +178,8 @@ export async function POST(req: Request) {
   }
   if (chatId) {
     await supabase.from("messages").insert([
-      { chat_id: chatId, user_id: user.id, role: "user", content: lastText },
-      { chat_id: chatId, user_id: user.id, role: "assistant", content: reply },
+      { chat_id: chatId, user_id: user.id, role: "user", content: encryptText(lastText) },
+      { chat_id: chatId, user_id: user.id, role: "assistant", content: encryptText(reply) },
     ]);
   }
 
@@ -181,6 +187,8 @@ export async function POST(req: Request) {
   await Promise.all([
     logPrism(admin, { userId: user.id, chatId, turn: userTurn, mode, questionsAsked, p: prism }),
     memoryJob,
+    resolveJob,
+    predictReaction(messages, reply).then((pr) => logPrediction(admin, user.id, chatId, userTurn, pr, insights)),
   ]);
 
   return NextResponse.json({

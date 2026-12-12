@@ -81,6 +81,7 @@ export default function Settings() {
             {Object.values(GUIDES).map((g) => <option key={g.id} value={g.id}>{g.displayName}</option>)}
           </select>
         </label>
+        <a href="/insights" style={{ color: "#2F6F73", fontWeight: 700 }}>✨ {lang === "hi" ? "बातचीत को और सटीक बनाएँ" : "Make our talks more accurate"}</a>
       </section>
 
       <section style={styles.card}>

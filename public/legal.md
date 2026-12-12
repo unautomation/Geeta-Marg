@@ -33,6 +33,16 @@ How Geeta Marg learns and remembers
 - Understanding your messages: for each message, the app automatically estimates your mood, how clear the problem is, and whether you want to be heard, advised or given a direct answer. This decides how the guide replies, and is stored with your account.
 - Improving the app: we review conversations, these estimates and any ratings you give, with names and identifying details removed, to improve how the guides respond for everyone. Improvements are written as general rules and never contain your personal details. Your conversations are not used to train or retrain any AI model.
 
+How we protect your data
+- All traffic to and from Geeta Marg is encrypted (HTTPS/TLS).
+- Your conversations, chat titles and memory notes are encrypted again before they are stored (AES-256), with a key kept separately from the database. Only the app, acting for you when you are signed in, can read them.
+- The AI service must read a message to reply to it, so messages are processed in plain text by our AI provider only while the reply is being created.
+
+Optional personalisation ("Make our talks more accurate")
+- Only if you choose to, you can give your name, date, time and place of birth and take a 20-question personality test.
+- Birth details are stored encrypted. From them we work out your Sun sign, Moon sign, nakshatra and numerology numbers. These, and your test result, are used only to adjust the tone of replies and to improve the app. Guides never make predictions.
+- You can delete these details at any time from Settings → Make our talks more accurate → Delete all.
+
 Who we share data with
 We do not sell your data. We share it only with the service providers that run the app:
 - Supabase: accounts and database.

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { createUserClient } from "@/lib/supabase/server";
 import { retrieveVerses } from "@/lib/retrieve";
 import { verseCard } from "@/lib/verse_lookup";
+import { decryptText } from "@/lib/crypto";
 
 export const runtime = "nodejs";
 
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
     .eq("chat_id", chatId)
     .order("created_at", { ascending: true });
 
-  const userTexts = (data ?? []).filter((m) => m.role === "user").map((m) => String(m.content));
+  const userTexts = (data ?? []).filter((m) => m.role === "user").map((m) => decryptText(String(m.content)));
   const seen = new Set<string>();
   const panel = [];
   for (let i = 0; i < userTexts.length; i++) {

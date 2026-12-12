@@ -129,11 +129,9 @@ export default function Home() {
   const showLimit = msLeft > 0;
 
   async function loadChats() {
-    const { data } = await supabase
-      .from("chats")
-      .select("id, guide_id, title, updated_at")
-      .order("updated_at", { ascending: false });
-    setChats((data ?? []) as ChatRow[]);
+    const res = await fetch("/api/chats", { cache: "no-store" });
+    const j = res.ok ? await res.json() : { chats: [] };
+    setChats((j.chats ?? []) as ChatRow[]);
   }
 
   // If an email link lands on the home page with a sign-in code, finish signing in here.
@@ -294,12 +292,9 @@ export default function Home() {
     setGuideId(c.guide_id);
     setPanel([]);
     setError(null);
-    const { data } = await supabase
-      .from("messages")
-      .select("role, content")
-      .eq("chat_id", c.id)
-      .order("created_at", { ascending: true });
-    setMessages((data ?? []) as Message[]);
+    const mres = await fetch(`/api/messages?chatId=${encodeURIComponent(c.id)}`, { cache: "no-store" });
+    const mj = mres.ok ? await mres.json() : { messages: [] };
+    setMessages((mj.messages ?? []) as Message[]);
     const res = await fetch(`/api/verses?chatId=${encodeURIComponent(c.id)}`);
     if (res.ok) {
       const v = await res.json();
@@ -310,7 +305,7 @@ export default function Home() {
   async function renameChat(c: ChatRow) {
     const title = window.prompt("Rename this conversation", c.title)?.trim();
     if (!title || title === c.title) return;
-    await supabase.from("chats").update({ title: title.slice(0, 80) }).eq("id", c.id);
+    await fetch("/api/chats", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, title }) });
     await loadChats();
   }
 
@@ -528,6 +523,7 @@ export default function Home() {
           <button style={styles.newChat} onClick={startNewChat}>{t.newChat}</button>
           <a href="/learn" style={styles.learnBtn}>📚 {t.learn}</a>
           <a href="/plan" style={{ ...styles.footerLink, padding: "4px", fontWeight: 600 }}>⭐ {t.plan}</a>
+          <a href="/insights" style={{ ...styles.footerLink, padding: "4px", fontWeight: 600 }}>✨ {lang === "hi" ? "बातचीत को और सटीक बनाएँ" : "Make our talks more accurate"}</a>
           <Streak supabase={supabase} refreshKey={streakKey} />
           {history.length === 0 && <p style={styles.panelEmpty}>{t.chatsEmpty}</p>}
           {history.map((c) => {

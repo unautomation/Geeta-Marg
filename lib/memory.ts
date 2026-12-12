@@ -3,6 +3,7 @@
 // so every new chat starts where the last one left off. On by default; the user can switch it
 // off, edit it or delete it in Settings. Stored in Supabase table user_memory.
 
+import { encryptText, decryptText } from "@/lib/crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateReply, type ChatMessage } from "@/lib/provider";
 import type { PrismReading } from "@/lib/prism";
@@ -25,7 +26,8 @@ export async function getMemory(admin: SupabaseClient, userId: string): Promise<
     .select("enabled, summary, style")
     .eq("user_id", userId)
     .maybeSingle();
-  return data ?? null;
+  if (!data) return null;
+  return { ...data, summary: decryptText(data.summary), style: decryptText(data.style) };
 }
 
 // Update memory on the 2nd user message of a chat, then every 3rd, and whenever the
@@ -60,8 +62,8 @@ export async function refreshMemory(
     await admin.from("user_memory").upsert({
       user_id: userId,
       enabled: true,
-      summary: String(j.summary ?? "").slice(0, 700),
-      style: String(j.style ?? "").slice(0, 250),
+      summary: encryptText(String(j.summary ?? "").slice(0, 700)),
+      style: encryptText(String(j.style ?? "").slice(0, 250)),
       updated_at: new Date().toISOString(),
     });
   } catch (err) {
