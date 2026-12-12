@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, CSSProperties } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { cancelSubscriptionUrl } from "@/lib/billing";
 import SiteHeader from "@/components/SiteHeader";
+import { GUIDES, type GuideId, loadDefaultGuide, saveDefaultGuide } from "@/lib/guides";
+import { getLangClient, setLangClient, type Lang } from "@/lib/i18n";
 
 type Profile = { name: string | null; plan: string; country: string | null };
 
@@ -13,6 +15,13 @@ export default function Settings() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [lang, setLang] = useState<Lang>("en");
+  const [defGuide, setDefGuide] = useState<GuideId | "">("");
+
+  useEffect(() => {
+    setLang(getLangClient());
+    setDefGuide(loadDefaultGuide() ?? "");
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -52,9 +61,27 @@ export default function Settings() {
 
   return (
     <main style={styles.page}>
-      <SiteHeader active="settings" />
-      <a href="/" style={styles.back}>← Back to chat</a>
-      <h1 style={styles.h1}>Settings</h1>
+      <SiteHeader active="settings" lang={lang} />
+      <a href="/" style={styles.back}>← {lang === "hi" ? "बातचीत पर वापस" : "Back to chat"}</a>
+      <h1 style={styles.h1}>{lang === "hi" ? "सेटिंग्स" : "Settings"}</h1>
+
+      <section style={styles.card}>
+        <h2 style={styles.h2}>{lang === "hi" ? "पसंद" : "Preferences"}</h2>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span>{lang === "hi" ? "ऐप की भाषा" : "App language"}</span>
+          <select value={lang} onChange={(e) => { const l = e.target.value as Lang; setLangClient(l); setLang(l); }} style={{ padding: 10, fontSize: 16, borderRadius: 10, border: "1px solid #E8D5B5" }}>
+            <option value="en">English</option>
+            <option value="hi">हिंदी</option>
+          </select>
+        </label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span>{lang === "hi" ? "डिफ़ॉल्ट मार्गदर्शक (हर नई बातचीत इन्हीं से शुरू होगी)" : "Default guide (every new chat starts with this guide)"}</span>
+          <select value={defGuide} onChange={(e) => { const v = e.target.value as GuideId | ""; setDefGuide(v); saveDefaultGuide(v || null); }} style={{ padding: 10, fontSize: 16, borderRadius: 10, border: "1px solid #E8D5B5" }}>
+            <option value="">{lang === "hi" ? "हर बार चुनें" : "Ask me each time"}</option>
+            {Object.values(GUIDES).map((g) => <option key={g.id} value={g.id}>{g.displayName}</option>)}
+          </select>
+        </label>
+      </section>
 
       <section style={styles.card}>
         <h2 style={styles.h2}>Your account</h2>

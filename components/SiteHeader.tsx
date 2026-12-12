@@ -1,28 +1,31 @@
 // One header for every page: the full Geeta Marg logo plus tabs to switch between pages.
 import type { CSSProperties } from "react";
+import { DICT, type Lang } from "@/lib/i18n";
 
-export type Tab = "home" | "about" | "support" | "contact" | "legal" | "settings";
+export type Tab = "home" | "learn" | "about" | "support" | "contact" | "legal" | "settings";
 
-const TABS: { id: Tab; label: string; href: string }[] = [
-  { id: "home", label: "Home", href: "/" },
-  { id: "about", label: "About", href: "/about" },
-  { id: "support", label: "Support", href: "/support" },
-  { id: "contact", label: "Contact", href: "/contact" },
-  { id: "legal", label: "Privacy & Terms", href: "/legal" },
-  { id: "settings", label: "Settings", href: "/settings" },
+const TABS: { id: Tab; href: string }[] = [
+  { id: "home", href: "/" },
+  { id: "learn", href: "/learn" },
+  { id: "about", href: "/about" },
+  { id: "support", href: "/support" },
+  { id: "contact", href: "/contact" },
+  { id: "legal", href: "/legal" },
+  { id: "settings", href: "/settings" },
 ];
 
-export default function SiteHeader({ active, compact = false }: { active?: Tab; compact?: boolean }) {
+export default function SiteHeader({ active, compact = false, lang = "en" }: { active?: Tab; compact?: boolean; lang?: Lang }) {
+  const t = DICT[lang];
   return (
     <header style={s.header}>
-      <a href="/" style={{ display: "block", ...s.logoBox, maxWidth: compact ? 300 : 460 }} aria-label="Geeta Marg home">
+      <a href="/" style={{ display: "block", ...s.logoBox, maxWidth: compact ? 180 : 260 }} aria-label="Geeta Marg home">
         <img src="/geeta-marg-logo.svg" alt="Geeta Marg AI" style={{ display: "block", width: "100%", height: "auto" }} />
       </a>
-      {!compact && <p style={s.sub}>Share what&apos;s on your mind, and find a calm path.</p>}
+      {!compact && <p style={s.sub}>{t.tagline}</p>}
       <nav style={s.nav} aria-label="Site">
-        {TABS.map((t) => (
-          <a key={t.id} href={t.href} style={{ ...s.tab, ...(t.id === active ? s.tabActive : {}) }} aria-current={t.id === active ? "page" : undefined}>
-            {t.label}
+        {TABS.map((tab) => (
+          <a key={tab.id} href={tab.href} style={{ ...s.tab, ...(tab.id === active ? s.tabActive : {}) }} aria-current={tab.id === active ? "page" : undefined}>
+            {t[tab.id]}
           </a>
         ))}
       </nav>

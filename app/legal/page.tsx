@@ -2,7 +2,8 @@
 // Renders public/legal.md as a formatted page. Edit that file to change the wording.
 import { useEffect, useState, type ReactNode } from "react";
 import SiteHeader from "@/components/SiteHeader";
-import { info } from "@/components/InfoPage";
+import { info } from "@/lib/infoStyles";
+import { getLangClient, type Lang } from "@/lib/i18n";
 
 function render(md: string): ReactNode[] {
   const lines = md.split(/\r?\n/);
@@ -31,14 +32,17 @@ function render(md: string): ReactNode[] {
 
 export default function Legal() {
   const [md, setMd] = useState<string | null>(null);
+  const [lang, setLang] = useState<Lang>("en");
   useEffect(() => {
+    setLang(getLangClient());
     fetch("/legal.md").then((r) => r.text()).then(setMd).catch(() => setMd(""));
   }, []);
   return (
     <main style={info.page}>
-      <SiteHeader active="legal" />
+      <SiteHeader active="legal" lang={lang} />
       <section style={info.card}>
         <h1 style={info.h1}>Privacy Policy, Terms &amp; Refund Policy</h1>
+        {lang === "hi" && <p style={info.note}>हिंदी अनुवाद जल्द आएगा। तब तक अंग्रेज़ी संस्करण मान्य है।</p>}
         {md === null ? <p>Loading…</p> : md ? render(md) : <p>Could not load. Please email unautomation.ops@gmail.com.</p>}
       </section>
     </main>

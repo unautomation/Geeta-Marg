@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState, CSSProperties } from "react";
 import type { User } from "@supabase/supabase-js";
-import { GUIDES, Guide, GuideId } from "@/lib/guides";
+import { GUIDES, Guide, GuideId, loadDefaultGuide, saveDefaultGuide } from "@/lib/guides";
+import GuidePicker, { hiName } from "@/components/GuidePicker";
+import { VERSE_HI } from "@/lib/verse_hi";
+import { DICT, getLangClient, setLangClient, type Lang } from "@/lib/i18n";
 import type { VerseCard } from "@/lib/verse_lookup";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import AdSlot from "@/components/AdSlot";
@@ -19,12 +22,6 @@ type Message = { role: "user" | "assistant"; content: string };
 type ChatRow = { id: string; guide_id: GuideId; title: string; updated_at: string };
 type Profile = { name: string | null; date_of_birth: string | null; country: string | null; plan: string };
 
-const ONE_LINE: Record<GuideId, string> = {
-  rishi: "Calm and grounded, with an ancient, steady wisdom.",
-  devi: "Warm and nurturing, with gentle strength.",
-  "counsellor-male": "Clear and practical, with modern structure.",
-  "counsellor-female": "Empathetic and articulate, with modern warmth.",
-};
 
 const MAX_CHARS = 1000;
 
@@ -93,14 +90,30 @@ export default function Home() {
   const [streakKey, setStreakKey] = useState(0);
   const [pinned, setPinned] = useState<string[]>([]);
   const [drawer, setDrawer] = useState(false);
+  const [versesOpen, setVersesOpen] = useState(false);
+  const [lang, setLang] = useState<Lang>("en");
+  const [defaultGuide, setDefaultGuide] = useState<GuideId | null>(null);
+  const [pLang, setPLang] = useState<Lang>("en");
   const [picker, setPicker] = useState(false);
 
   useEffect(() => {
     setSaved(loadSaved());
+    const l = getLangClient();
+    setLang(l);
+    setPLang(l);
+    const d = loadDefaultGuide();
+    setDefaultGuide(d);
+    if (d) setGuideId((cur) => cur ?? d);
     setPinned(loadPinned());
   }, []);
 
   const guide: Guide | null = guideId ? GUIDES[guideId] : null;
+  const t = DICT[lang];
+  const gName = (g: Guide) => (lang === "hi" ? hiName(g.id) : g.displayName);
+  function changeDefault(id: GuideId | null) {
+    saveDefaultGuide(id);
+    setDefaultGuide(id);
+  }
   const canSignIn = aiUnderstood && legalAgreed;
   const history = [...chats].sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)));
   const msLeft = limitUntil ? new Date(limitUntil).getTime() - now : 0;
@@ -222,6 +235,8 @@ export default function Home() {
       setProfileError("Could not save your profile. Please try again.");
       return;
     }
+    setLangClient(pLang);
+    setLang(pLang);
     setProfileError(null);
     setProfile({ name: pName.trim(), date_of_birth: pDob, country: pCountry.trim(), plan: "free" });
   }
@@ -248,7 +263,7 @@ export default function Home() {
   function startNewChat() {
     setDrawer(false);
     setActiveId(null);
-    setGuideId(null);
+    setGuideId(defaultGuide);
     setMessages([]);
     setPanel([]);
     setError(null);
@@ -364,23 +379,27 @@ export default function Home() {
   if (!user) {
     return (
       <main style={styles.page}>
-        <SiteHeader active="home" />
+        <SiteHeader active="home" lang={lang} />
         <section style={styles.card}>
-          <h2 style={styles.h2}>Sign up or sign in, free</h2>
-          <p>
-            You are talking with an AI guide. It is not a real person, a priest, a licensed
-            counsellor, a doctor or a lawyer. For emergencies, call 112. For mental health
-            support, call Tele-MANAS on 14416.
-          </p>
+          <h2 style={styles.h2}>{t.signUpTitle}</h2>
+          <p>{t.aiNotice}</p>
+          <div style={{ display: "flex", gap: 8 }}>
+            {(["en", "hi"] as Lang[]).map((l) => (
+              <button key={l} type="button" onClick={() => { setLangClient(l); setLang(l); setPLang(l); }}
+                style={{ ...styles.link, textDecoration: lang === l ? "underline" : "none", opacity: lang === l ? 1 : 0.6 }}>
+                {l === "en" ? "English" : "हिंदी"}
+              </button>
+            ))}
+          </div>
           <label style={styles.check}>
             <input type="checkbox" checked={aiUnderstood} onChange={(e) => setAiUnderstood(e.target.checked)} />
-            <span>I understand that this is an AI guide.</span>
+            <span>{t.iUnderstand}</span>
           </label>
           <label style={styles.check}>
             <input type="checkbox" checked={legalAgreed} onChange={(e) => setLegalAgreed(e.target.checked)} />
             <span>
-              I agree to the{" "}
-              <a href="/legal" style={styles.inlineLink}>Privacy Policy and Terms</a>.
+              {t.iAgree}{" "}
+              <a href="/legal" style={styles.inlineLink}>{t.privacyTerms}</a>.
             </span>
           </label>
 
@@ -389,19 +408,19 @@ export default function Home() {
             disabled={!canSignIn}
             onClick={signInWithGoogle}
           >
-            Continue with Google
+            {t.google}
           </button>
 
-          <div style={styles.orLine}>or sign up / sign in with your email (we send a 6-digit code)</div>
+          <div style={styles.orLine}>{t.orEmail}</div>
 
           {sentLink ? (
             <>
-              <p>We sent a 6-digit code to {email}. Enter it below. Check spam if it doesn't arrive in a minute.</p>
+              <p>{t.codeSent} {email}. {t.codeSent2}</p>
               <div style={styles.emailRow}>
                 <input
                   style={styles.input}
                   inputMode="numeric"
-                  placeholder="6-digit code"
+                  placeholder={t.codePh}
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 />
@@ -410,11 +429,11 @@ export default function Home() {
                   disabled={code.length !== 6}
                   onClick={verifyCode}
                 >
-                  Verify
+                  {t.verify}
                 </button>
               </div>
               {codeError && <div style={styles.error}>{codeError}</div>}
-              <button style={styles.link} onClick={() => { setSentLink(false); setCode(""); }}>Use a different email or resend</button>
+              <button style={styles.link} onClick={() => { setSentLink(false); setCode(""); }}>{t.useOther}</button>
             </>
           ) : (
             <div style={styles.emailRow}>
@@ -430,7 +449,7 @@ export default function Home() {
                 disabled={!canSignIn}
                 onClick={signInWithEmail}
               >
-                Send code
+                {t.sendCode}
               </button>
             </div>
           )}
@@ -445,29 +464,36 @@ export default function Home() {
   if (profileLoaded && !profile) {
     return (
       <main style={styles.page}>
-        <SiteHeader active="home" />
+        <SiteHeader active="home" lang={lang} />
         <section style={styles.card}>
-          <h2 style={styles.h2}>Tell us a little about you</h2>
-          <p>This keeps your chats safe and confirms you are 18 or older.</p>
+          <h2 style={styles.h2}>{t.aboutYou}</h2>
+          <p>{t.aboutYouSub}</p>
           <label style={styles.field}>
-            <span>Name</span>
+            <span>{t.name}</span>
             <input style={styles.input} value={pName} onChange={(e) => setPName(e.target.value)} />
           </label>
           <label style={styles.field}>
-            <span>Date of birth</span>
+            <span>{t.dob}</span>
             <input style={styles.input} type="date" value={pDob} onChange={(e) => setPDob(e.target.value)} />
           </label>
           <label style={styles.field}>
-            <span>Country</span>
+            <span>{t.country}</span>
             <input style={styles.input} value={pCountry} onChange={(e) => setPCountry(e.target.value)} />
+          </label>
+          <label style={styles.field}>
+            <span>{t.appLang}</span>
+            <select style={styles.input} value={pLang} onChange={(e) => { const l = e.target.value as Lang; setPLang(l); setLang(l); }}>
+              <option value="en">English</option>
+              <option value="hi">हिंदी</option>
+            </select>
           </label>
           <label style={styles.check}>
             <input type="checkbox" checked={pAdult} onChange={(e) => setPAdult(e.target.checked)} />
-            <span>I confirm that I am 18 years of age or older.</span>
+            <span>{t.confirm18}</span>
           </label>
-          <button style={styles.button} onClick={saveProfile}>Save and continue</button>
+          <button style={styles.button} onClick={saveProfile}>{t.saveContinue}</button>
           {profileError && <div style={styles.error}>{profileError}</div>}
-          <button style={styles.link} onClick={signOut}>Sign out</button>
+          <button style={styles.link} onClick={signOut}>{t.signOut}</button>
         </section>
       </main>
     );
@@ -477,20 +503,23 @@ export default function Home() {
   return (
     <main style={styles.page}>
       <div style={styles.appBar}>
-        <button style={styles.iconBtn} onClick={() => { setDrawer((d) => !d); setPicker(false); }} aria-label="Open chat history" title="Chats">☰</button>
+        <button style={styles.iconBtn} onClick={() => { setDrawer((d) => !d); setVersesOpen(false); }} aria-label="Open chat history" title="Chats">☰</button>
         <a href="/" style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }} aria-label="Geeta Marg">
-          <span style={{ background: "#FFF8EE", borderRadius: 10, padding: "4px 10px", maxWidth: 240, width: "100%" }}>
+          <span style={{ background: "#FFF8EE", borderRadius: 10, padding: "4px 10px", maxWidth: 150, width: "100%" }}>
             <img src="/geeta-marg-logo.svg" alt="Geeta Marg AI" style={{ display: "block", width: "100%", height: "auto" }} />
           </span>
         </a>
-        <button style={styles.iconBtn} onClick={() => { setPicker((p) => !p); setDrawer(false); }} aria-label="Choose your guide" title="Choose guide">🧑‍🏫</button>
+        <button style={{ ...styles.iconBtn, width: "auto", padding: "0 10px", fontSize: 15 }} onClick={() => { setVersesOpen((v) => !v); setDrawer(false); }} aria-label={t.versesTitle} title={t.versesTitle}>
+          📖{panel.length ? ` ${panel.length}` : ""}
+        </button>
       </div>
-      {drawer && <div style={styles.backdrop} onClick={() => setDrawer(false)} />}
+      {(drawer || versesOpen) && <div style={styles.backdrop} onClick={() => { setDrawer(false); setVersesOpen(false); }} />}
       <div style={styles.layout}>
         <aside style={{ ...styles.sidebar, ...styles.drawer, transform: drawer ? "translateX(0)" : "translateX(-105%)" }} aria-label="Chat history" aria-hidden={!drawer}>
-          <button style={styles.newChat} onClick={startNewChat}>+ New chat</button>
+          <button style={styles.newChat} onClick={startNewChat}>{t.newChat}</button>
+          <a href="/learn" style={{ ...styles.footerLink, padding: "6px 4px", fontWeight: 600 }}>📚 {t.learn}</a>
           <Streak supabase={supabase} refreshKey={streakKey} />
-          {history.length === 0 && <p style={styles.panelEmpty}>Your conversations will appear here.</p>}
+          {history.length === 0 && <p style={styles.panelEmpty}>{t.chatsEmpty}</p>}
           {history.map((c) => {
             const g = GUIDES[c.guide_id];
             const isActive = c.id === activeId;
@@ -499,7 +528,7 @@ export default function Home() {
                 <button style={styles.historyOpen} onClick={() => openChat(c)} title={c.title}>
                   <span style={styles.historyTitle}>{c.title}</span>
                   <span style={styles.historyMeta}>
-                    {pinned.includes(c.id) ? "📌 " : ""}{g?.displayName} · {formatDate(c.updated_at)}
+                    {pinned.includes(c.id) ? "📌 " : ""}{g ? gName(g) : ""} · {formatDate(c.updated_at)}
                   </span>
                 </button>
                 <button style={{ ...styles.deleteBtn, fontSize: 14, opacity: pinned.includes(c.id) ? 1 : 0.5 }} onClick={() => setPinned(togglePinned(c.id))} aria-label={pinned.includes(c.id) ? "Unpin conversation" : "Pin conversation"} title={pinned.includes(c.id) ? "Unpin" : "Pin"}>📌</button>
@@ -511,7 +540,7 @@ export default function Home() {
 
           {saved.length > 0 && (
             <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#8A4B2A", margin: "6px 4px" }}>★ Saved verses</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#8A4B2A", margin: "6px 4px" }}>{t.savedVerses}</div>
               {saved.slice(0, 12).map((v) => (
                 <button key={v.ref} style={styles.historyOpen} onClick={() => setOpen(v)}>
                   <span style={styles.historyTitle}>Gita {v.ref}</span>
@@ -522,36 +551,37 @@ export default function Home() {
 
           <div style={styles.sidebarFooter}>
             <div style={styles.accountEmail}>{user.email ?? "Signed in"}</div>
-            <a href="/about" style={styles.footerLink}>About</a>
-            <a href="/support" style={styles.footerLink}>Support</a>
-            <a href="/contact" style={styles.footerLink}>Contact us</a>
-            <a href="/legal" style={styles.footerLink}>Privacy, Terms, Refund</a>
-            <a href="/settings" style={styles.footerLink}>Settings</a>
+            <a href="/about" style={styles.footerLink}>{t.about}</a>
+            <a href="/support" style={styles.footerLink}>{t.support}</a>
+            <a href="/contact" style={styles.footerLink}>{t.contactUs}</a>
+            <a href="/legal" style={styles.footerLink}>{t.legalLong}</a>
+            <a href="/settings" style={styles.footerLink}>{t.settings}</a>
           </div>
         </aside>
 
         <div style={styles.main}>
           {!guide && (
             <>
-              <VerseOfDay onOpen={(v) => setOpen(v)} />
-              <button style={{ ...styles.button, alignSelf: "center" }} onClick={() => setPicker(true)}>🧑‍🏫 Choose your guide</button>
-              <p style={styles.hint}>Or open ☰ to continue an earlier conversation.</p>
+              <VerseOfDay lang={lang} onOpen={(v) => setOpen(v)} />
+              <p style={{ ...styles.hint, fontWeight: 700, color: "#8A4B2A" }}>{t.chooseGuide}</p>
+              <GuidePicker lang={lang} defaultId={defaultGuide} onPick={chooseGuide} onDefault={changeDefault} />
+              <p style={styles.hint}>{t.orOpen}</p>
             </>
           )}
 
           {guide && (
             <>
               <div style={styles.topBar}>
-                <span>Talking with <strong>{guide.displayName}</strong></span>
-                <button style={styles.link} onClick={() => setPicker(true)}>Change guide</button>
+                <span>{t.talkingWith} <strong>{gName(guide)}</strong></span>
+                <button style={styles.link} onClick={() => setPicker(true)}>{t.changeGuide}</button>
               </div>
 
               <section style={styles.chat} aria-live="polite">
-                {messages.length === 0 && <div style={styles.botBubble}>{guide.intro}</div>}
+                {messages.length === 0 && <div style={styles.botBubble}>{lang === "hi" ? guide.introHi : guide.intro}</div>}
                 {messages.map((m, i) => (
                   <div key={i} style={m.role === "user" ? styles.userBubble : styles.botBubble}>
                     {m.content}
-                    {m.role === "assistant" && <ReplyTools text={m.content} guideName={guide.displayName} />}
+                    {m.role === "assistant" && <ReplyTools text={m.content} guideName={gName(guide)} />}
                   </div>
                 ))}
                 {loading && <div style={styles.botBubble}>…</div>}
@@ -568,7 +598,7 @@ export default function Home() {
                   style={styles.textarea}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Share as much as you like. Press Enter for a new line."
+                  placeholder={t.placeholder}
                   maxLength={MAX_CHARS}
                   rows={4}
                   onKeyDown={(e) => {
@@ -579,17 +609,18 @@ export default function Home() {
                   }}
                 />
                 <MicButton onText={(t) => setInput((prev) => (prev ? `${prev} ${t}` : t).slice(0, MAX_CHARS))} />
-                <button style={styles.button} type="submit" disabled={loading}>Send</button>
+                <button style={styles.button} type="submit" disabled={loading}>{t.send}</button>
               </form>
               <p style={styles.count}>{input.length} / {MAX_CHARS}</p>
             </>
           )}
         </div>
 
-        <aside style={styles.panel} aria-label="Relevant verses">
-          <h3 style={styles.panelTitle}>Verses for this conversation</h3>
+        <aside style={{ ...styles.panel, ...styles.rightDrawer, transform: versesOpen ? "translateX(0)" : "translateX(105%)" }} aria-label={t.versesTitle} aria-hidden={!versesOpen}>
+          <button style={{ ...styles.close, alignSelf: "flex-end" }} onClick={() => setVersesOpen(false)} aria-label="Close">×</button>
+          <h3 style={styles.panelTitle}>{t.versesTitle}</h3>
           {panel.length === 0 && (
-            <p style={styles.panelEmpty}>Verses that fit what you share will appear here. Click one to read it.</p>
+            <p style={styles.panelEmpty}>{t.versesEmpty}</p>
           )}
           {panel.map((c) => (
             <button key={c.ref} style={styles.verseItem} onClick={() => setOpen(c)}>
@@ -608,18 +639,10 @@ export default function Home() {
         <div style={styles.overlay} role="dialog" aria-modal="true" onClick={() => setPicker(false)}>
           <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHead}>
-              <strong style={{ color: "#8A4B2A", fontSize: 17 }}>Choose your guide</strong>
+              <strong style={{ color: "#8A4B2A", fontSize: 17 }}>{t.chooseGuide}</strong>
               <button style={styles.close} onClick={() => setPicker(false)} aria-label="Close">×</button>
             </div>
-            <div style={styles.grid}>
-                {Object.values(GUIDES).map((g) => (
-                  <button key={g.id} style={styles.guideCard} onClick={() => chooseGuide(g)}>
-                    <strong style={{ fontSize: 17, color: "#8A4B2A" }}>{g.displayName}</strong>
-                    <span style={{ fontSize: 13, color: "#7A5C45" }}>{g.kind} · {g.gender}</span>
-                    <span style={{ fontSize: 14 }}>{ONE_LINE[g.id]}</span>
-                  </button>
-                ))}
-            </div>
+            <GuidePicker lang={lang} defaultId={defaultGuide} onPick={chooseGuide} onDefault={changeDefault} />
           </div>
         </div>
       )}
@@ -627,12 +650,12 @@ export default function Home() {
       {showLimit && (
         <div style={styles.overlay} role="dialog" aria-modal="true">
           <div style={styles.modal}>
-            <h3 style={{ margin: "0 0 8px", color: "#8A4B2A" }}>You have reached today's free limit</h3>
+            <h3 style={{ margin: "0 0 8px", color: "#8A4B2A" }}>{t.limitTitle}</h3>
             <p style={styles.modalP}>
-              Your next message will be available in <strong>{formatCountdown(msLeft)}</strong>.
+              {t.limitNext} <strong>{formatCountdown(msLeft)}</strong>.
             </p>
-            <p style={styles.modalNote}>Paid plans are available in the Android app soon.</p>
-            <button style={styles.button} onClick={() => setLimitUntil(null)}>OK</button>
+            <p style={styles.modalNote}>{t.paidSoon}</p>
+            <button style={styles.button} onClick={() => setLimitUntil(null)}>{t.ok}</button>
           </div>
         </div>
       )}
@@ -641,7 +664,7 @@ export default function Home() {
         <div style={styles.overlay} onClick={() => setOpen(null)} role="dialog" aria-modal="true">
           <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHead}>
-              <strong style={{ color: "#2F6F73" }}>Bhagavad Gita {open.ref}</strong>
+              <strong style={{ color: "#2F6F73" }}>{t.gita} {open.ref}</strong>
               <span style={{ display: "flex", gap: 6 }}>
                 <button
                   style={styles.close}
@@ -654,6 +677,12 @@ export default function Home() {
                 <button style={styles.close} onClick={() => setOpen(null)} aria-label="Close">×</button>
               </span>
             </div>
+            {lang === "hi" && VERSE_HI[open.ref] && (
+              <>
+                <h4 style={styles.modalH4}>{t.meaning}</h4>
+                <p style={styles.modalP}>{VERSE_HI[open.ref]}</p>
+              </>
+            )}
             <h4 style={styles.modalH4}>The verse, in plain words</h4>
             <p style={styles.modalP}>{open.layman}</p>
             {open.managerLens && (
@@ -703,6 +732,7 @@ const styles: Record<string, CSSProperties> = {
   backdrop: { position: "fixed", inset: 0, background: "rgba(61,43,31,0.35)", zIndex: 40 },
   drawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: 290, maxWidth: "85vw", zIndex: 45, borderRadius: "0 14px 14px 0", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "4px 0 20px rgba(0,0,0,0.15)" },
   adBar: { marginTop: "auto" },
+  rightDrawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: 300, maxWidth: "85vw", zIndex: 45, borderRadius: "14px 0 0 14px", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "-4px 0 20px rgba(0,0,0,0.15)" },
   layout: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" },
   sidebar: { flex: "0 1 230px", background: "#FFFDF8", borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 200, boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
   newChat: { padding: "10px 12px", fontSize: 15, borderRadius: 10, border: "none", background: "#2F6F73", color: "#FFF8EE", cursor: "pointer", fontWeight: 600, width: "100%" },

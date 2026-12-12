@@ -20,6 +20,10 @@ export type Guide = {
   gender: "male" | "female";
   card: PersonalityCard;
   intro: string;
+  introHi: string;
+  era: "ancient" | "modern";
+  line: string;
+  lineHi: string;
 };
 
 export const DISCLOSURE =
@@ -36,7 +40,10 @@ const sharedAvoid = [
 export const GUIDES: Record<GuideId, Guide> = {
   rishi: {
     id: "rishi",
-    displayName: "Rishi Vasuki",
+    displayName: "Rishi",
+    era: "ancient",
+    line: "Calm and grounded, with an ancient, steady wisdom.",
+    lineHi: "शांत और स्थिर, प्राचीन गहरी समझ के साथ।",
     kind: "Sage",
     gender: "male",
     card: {
@@ -46,11 +53,15 @@ export const GUIDES: Record<GuideId, Guide> = {
       values: ["steady effort over quick results", "honesty with oneself", "duty, balance and self-mastery", "patience with the self"],
       avoid: [...sharedAvoid, "Do not use a stern or lecturing tone."],
     },
-    intro: "I am Rishi Vasuki, an AI guide. Tell me what is on your mind, and we will find a way forward.",
+    intro: "I am Rishi, an AI guide. Tell me what is on your mind, and we will find a way forward.",
+    introHi: "मैं ऋषि हूँ, एक AI मार्गदर्शक। बताइए मन में क्या है, हम साथ मिलकर रास्ता निकालेंगे।",
   },
   devi: {
     id: "devi",
-    displayName: "Devi Tapasvini",
+    displayName: "Devi",
+    era: "ancient",
+    line: "Warm and nurturing, with gentle strength.",
+    lineHi: "स्नेहमयी और करुणामयी, कोमल शक्ति के साथ।",
     kind: "Sage",
     gender: "female",
     card: {
@@ -60,11 +71,15 @@ export const GUIDES: Record<GuideId, Guide> = {
       values: ["compassion for the self and others", "healthy relationships", "inner peace and balance", "courage shown gently"],
       avoid: [...sharedAvoid, "Do not use a soothing tone that dismisses real problems."],
     },
-    intro: "I am Devi Tapasvini, an AI guide. Share what is troubling you, and I will help you find your way.",
+    intro: "I am Devi, an AI guide. Share what is troubling you, and I will help you find your way.",
+    introHi: "मैं देवी हूँ, एक AI मार्गदर्शक। जो बात परेशान कर रही है, बताइए; मैं राह खोजने में मदद करूँगी।",
   },
   "counsellor-male": {
     id: "counsellor-male",
-    displayName: "Counselling Guide Arjun Mehta",
+    displayName: "Counselor Arjun",
+    era: "modern",
+    line: "Clear and practical, with modern structure.",
+    lineHi: "स्पष्ट और व्यावहारिक, आधुनिक ढंग के साथ।",
     kind: "Counselling Guide",
     gender: "male",
     card: {
@@ -74,11 +89,15 @@ export const GUIDES: Record<GuideId, Guide> = {
       values: ["clear thinking", "personal responsibility", "achievable next steps", "respect for the person's choices"],
       avoid: [...sharedAvoid, "Do not use clinical or diagnostic language."],
     },
-    intro: "I am Arjun Mehta, an AI guide. Tell me what is going on, and I will help you with a clear plan.",
+    intro: "I am Counselor Arjun, an AI guide. Tell me what is going on, and I will help you with a clear plan.",
+    introHi: "मैं काउंसलर अर्जुन हूँ, एक AI मार्गदर्शक। बताइए क्या चल रहा है, मैं एक साफ़ योजना बनाने में मदद करूँगा।",
   },
   "counsellor-female": {
     id: "counsellor-female",
-    displayName: "Counselling Guide Emily Carter",
+    displayName: "Counselor Emily",
+    era: "modern",
+    line: "Empathetic and articulate, with modern warmth.",
+    lineHi: "सहानुभूतिपूर्ण और स्पष्ट, आधुनिक अपनापन के साथ।",
     kind: "Counselling Guide",
     gender: "female",
     card: {
@@ -88,7 +107,8 @@ export const GUIDES: Record<GuideId, Guide> = {
       values: ["emotional honesty", "self-compassion", "healthy boundaries", "practical progress at the person's pace"],
       avoid: [...sharedAvoid, "Do not claim to be a licensed therapist or counsellor."],
     },
-    intro: "I am Emily Carter, an AI guide. Share what is on your mind, and we will work out what to do.",
+    intro: "I am Counselor Emily, an AI guide. Share what is on your mind, and we will work out what to do.",
+    introHi: "मैं काउंसलर एमिली हूँ, एक AI मार्गदर्शक। मन की बात बताइए, हम मिलकर तय करेंगे कि क्या करना है।",
   },
 };
 
@@ -97,4 +117,13 @@ export const DEFAULT_GUIDE: GuideId = "rishi";
 export function getGuide(id: string | undefined): Guide {
   if (id && id in GUIDES) return GUIDES[id as GuideId];
   return GUIDES[DEFAULT_GUIDE];
+}
+
+// Default guide chosen by the user (kept on this device; changeable in Settings).
+export const DEFAULT_GUIDE_KEY = "gm_default_guide";
+export function loadDefaultGuide(): GuideId | null {
+  try { const v = localStorage.getItem(DEFAULT_GUIDE_KEY); return v && v in GUIDES ? (v as GuideId) : null; } catch { return null; }
+}
+export function saveDefaultGuide(id: GuideId | null) {
+  try { if (id) localStorage.setItem(DEFAULT_GUIDE_KEY, id); else localStorage.removeItem(DEFAULT_GUIDE_KEY); } catch { /* ignore */ }
 }
