@@ -76,7 +76,19 @@ function makeCard(text: string, guideName: string): Blob | null {
   return new Blob([bytes], { type: "image/png" });
 }
 
-export default function ReplyTools({ text, guideName }: { text: string; guideName: string }) {
+export default function ReplyTools({ text, guideName, chatId }: { text: string; guideName: string; chatId?: string | null }) {
+  const [rated, setRated] = useState<0 | 1 | -1>(0);
+  const [reported, setReported] = useState(false);
+  async function rate(r: 1 | -1, comment?: string) {
+    setRated(r);
+    await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chatId, reply: text, rating: r, comment }) }).catch(() => {});
+  }
+  async function report() {
+    const why = window.prompt("What is wrong with this reply? (offensive, harmful, wrong about the Gita, other)");
+    if (why === null) return;
+    setReported(true);
+    await rate(-1, `REPORT: ${why}`);
+  }
   const [speaking, setSpeaking] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
 
@@ -131,7 +143,7 @@ export default function ReplyTools({ text, guideName }: { text: string; guideNam
   } as const;
 
   return (
-    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+    <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
       {canSpeak && (
         <button type="button" style={btn} onClick={listen}>
           {speaking ? "■ Stop" : "🔊 Listen"}
@@ -140,6 +152,9 @@ export default function ReplyTools({ text, guideName }: { text: string; guideNam
       <button type="button" style={btn} onClick={share}>
         ↗ Share
       </button>
+      <button type="button" style={{ ...btn, opacity: rated === 1 ? 1 : 0.7 }} onClick={() => rate(1)} aria-label="Good reply" disabled={rated !== 0}>👍</button>
+      <button type="button" style={{ ...btn, opacity: rated === -1 ? 1 : 0.7 }} onClick={() => rate(-1)} aria-label="Bad reply" disabled={rated !== 0}>👎</button>
+      <button type="button" style={{ ...btn, color: "#9B3D2A" }} onClick={report} disabled={reported} aria-label="Report this reply">{reported ? "Reported" : "⚑ Report"}</button>
     </div>
   );
 }

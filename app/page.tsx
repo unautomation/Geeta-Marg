@@ -587,7 +587,7 @@ export default function Home() {
                 {messages.map((m, i) => (
                   <div key={i} style={m.role === "user" ? styles.userBubble : styles.botBubble}>
                     {m.content}
-                    {m.role === "assistant" && <ReplyTools text={m.content} guideName={gName(guide)} />}
+                    {m.role === "assistant" && <ReplyTools text={m.content} guideName={gName(guide)} chatId={activeId} />}
                   </div>
                 ))}
                 {loading && <div style={styles.botBubble}>…</div>}
