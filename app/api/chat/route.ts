@@ -124,7 +124,7 @@ export async function POST(req: Request) {
     memoryBlock(memory),
     modeInstruction(mode, prism),
     languageInstruction(detectLanguage(lastText)),
-    mode === "clarify" ? "" : groundingBlock(replyVerses),
+    mode === "clarify" ? "" : replyVerses.length ? groundingBlock(replyVerses) : "The person has not described a specific problem yet. Do not quote or cite any Gita verse in this reply; respond warmly and invite them to share what is on their mind.",
   ]
     .filter(Boolean)
     .join("\n\n");

@@ -11,6 +11,7 @@ import ReplyTools from "@/components/ReplyTools";
 import VoiceChat from "@/components/VoiceChat";
 import Streak from "@/components/Streak";
 import VerseOfDay from "@/components/VerseOfDay";
+import SiteHeader from "@/components/SiteHeader";
 import { loadPinned, togglePinned } from "@/lib/pinned";
 import { loadSaved, toggleSaved } from "@/lib/saved";
 
@@ -363,9 +364,9 @@ export default function Home() {
   if (!user) {
     return (
       <main style={styles.page}>
-        <Header />
+        <SiteHeader active="home" />
         <section style={styles.card}>
-          <h2 style={styles.h2}>Sign in to continue</h2>
+          <h2 style={styles.h2}>Sign up or sign in, free</h2>
           <p>
             You are talking with an AI guide. It is not a real person, a priest, a licensed
             counsellor, a doctor or a lawyer. For emergencies, call 112. For mental health
@@ -444,7 +445,7 @@ export default function Home() {
   if (profileLoaded && !profile) {
     return (
       <main style={styles.page}>
-        <Header />
+        <SiteHeader active="home" />
         <section style={styles.card}>
           <h2 style={styles.h2}>Tell us a little about you</h2>
           <p>This keeps your chats safe and confirms you are 18 or older.</p>
@@ -477,8 +478,11 @@ export default function Home() {
     <main style={styles.page}>
       <div style={styles.appBar}>
         <button style={styles.iconBtn} onClick={() => { setDrawer((d) => !d); setPicker(false); }} aria-label="Open chat history" title="Chats">☰</button>
-        <img src="/icon-192.png" alt="" style={{ width: 30, height: 30, borderRadius: 8 }} />
-        <strong style={{ flex: 1, color: "#FFF8EE", fontSize: 17 }}>Geeta Marg{guide ? ` · ${guide.displayName}` : ""}</strong>
+        <a href="/" style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }} aria-label="Geeta Marg">
+          <span style={{ background: "#FFF8EE", borderRadius: 10, padding: "4px 10px", maxWidth: 240, width: "100%" }}>
+            <img src="/geeta-marg-logo.svg" alt="Geeta Marg AI" style={{ display: "block", width: "100%", height: "auto" }} />
+          </span>
+        </a>
         <button style={styles.iconBtn} onClick={() => { setPicker((p) => !p); setDrawer(false); }} aria-label="Choose your guide" title="Choose guide">🧑‍🏫</button>
       </div>
       {drawer && <div style={styles.backdrop} onClick={() => setDrawer(false)} />}
@@ -518,7 +522,9 @@ export default function Home() {
 
           <div style={styles.sidebarFooter}>
             <div style={styles.accountEmail}>{user.email ?? "Signed in"}</div>
-            <a href="/about" style={styles.footerLink}>About · Support · Contact</a>
+            <a href="/about" style={styles.footerLink}>About</a>
+            <a href="/support" style={styles.footerLink}>Support</a>
+            <a href="/contact" style={styles.footerLink}>Contact us</a>
             <a href="/legal" style={styles.footerLink}>Privacy, Terms, Refund</a>
             <a href="/settings" style={styles.footerLink}>Settings</a>
           </div>
@@ -672,18 +678,6 @@ export default function Home() {
   );
 }
 
-function Header() {
-  return (
-    <header style={styles.header}>
-      <div style={{ background: "#FFF8EE", borderRadius: 14, padding: "10px 16px", margin: "0 auto", maxWidth: 460 }}>
-        <img src="/geeta-marg-logo.svg" alt="Geeta Marg AI" style={{ display: "block", width: "100%", height: "auto" }} />
-      </div>
-      
-      
-      <p style={styles.subtitleEn}>Share what's on your mind, and find a calm path.</p>
-    </header>
-  );
-}
 
 // Warm, homely palette: cream, terracotta and peacock blue.
 const styles: Record<string, CSSProperties> = {

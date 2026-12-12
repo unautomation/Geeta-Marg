@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, CSSProperties } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { cancelSubscriptionUrl } from "@/lib/billing";
+import SiteHeader from "@/components/SiteHeader";
 
 type Profile = { name: string | null; plan: string; country: string | null };
 
@@ -51,6 +52,7 @@ export default function Settings() {
 
   return (
     <main style={styles.page}>
+      <SiteHeader active="settings" />
       <a href="/" style={styles.back}>← Back to chat</a>
       <h1 style={styles.h1}>Settings</h1>
 

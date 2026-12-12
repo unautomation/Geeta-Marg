@@ -1,28 +1,46 @@
 "use client";
+// Renders public/legal.md as a formatted page. Edit that file to change the wording.
+import { useEffect, useState, type ReactNode } from "react";
+import SiteHeader from "@/components/SiteHeader";
+import { info } from "@/components/InfoPage";
 
-import { useEffect, useState, CSSProperties } from "react";
+function render(md: string): ReactNode[] {
+  const lines = md.split(/\r?\n/);
+  const out: ReactNode[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (list.length) out.push(<ul key={`u${out.length}`} style={info.ul}>{list.map((l, i) => <li key={i}>{l}</li>)}</ul>);
+    list = [];
+  };
+  lines.forEach((raw, i) => {
+    const line = raw.trim();
+    const next = (lines[i + 1] ?? "").trim();
+    if (i === 0 || /^=+$/.test(line)) { flush(); return; }
+    if (!line) { flush(); return; }
+    if (line.startsWith("- ")) { list.push(line.slice(2)); return; }
+    flush();
+    if (/^\d+\.\s+[A-Z][A-Z &,'()-]+$/.test(line)) { out.push(<h2 key={i} style={info.h2}>{line.replace(/^\d+\.\s+/, "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())}</h2>); return; }
+    if (/^(Last updated|Draft for review)/i.test(line)) { out.push(<p key={i} style={info.note}>{line}</p>); return; }
+    const looksLikeHeading = line.length < 60 && !/[.:;,]$/.test(line) && next !== "" && !next.startsWith("=");
+    if (looksLikeHeading) { out.push(<h3 key={i} style={info.h3}>{line}</h3>); return; }
+    out.push(<p key={i} style={info.p}>{line}</p>);
+  });
+  flush();
+  return out;
+}
 
-// Shows the legal text from public/legal.md. Edit that file to change the wording.
 export default function Legal() {
-  const [text, setText] = useState("Loading…");
-
+  const [md, setMd] = useState<string | null>(null);
   useEffect(() => {
-    fetch("/legal.md")
-      .then((r) => r.text())
-      .then(setText)
-      .catch(() => setText("Could not load the legal pages. Please email unautomation.ops@gmail.com."));
+    fetch("/legal.md").then((r) => r.text()).then(setMd).catch(() => setMd(""));
   }, []);
-
   return (
-    <main style={styles.page}>
-      <a href="/" style={styles.back}>← Back to chat</a>
-      <pre style={styles.text}>{text}</pre>
+    <main style={info.page}>
+      <SiteHeader active="legal" />
+      <section style={info.card}>
+        <h1 style={info.h1}>Privacy Policy, Terms &amp; Refund Policy</h1>
+        {md === null ? <p>Loading…</p> : md ? render(md) : <p>Could not load. Please email unautomation.ops@gmail.com.</p>}
+      </section>
     </main>
   );
 }
-
-const styles: Record<string, CSSProperties> = {
-  page: { maxWidth: 760, margin: "0 auto", padding: 16, color: "#3D2B1F", background: "#FFF4E3", minHeight: "100vh", display: "flex", flexDirection: "column", gap: 14 },
-  back: { color: "#2F6F73", fontWeight: 600, textDecoration: "none" },
-  text: { whiteSpace: "pre-wrap", fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", lineHeight: 1.6, fontSize: 15, background: "#FFFDF8", padding: 18, borderRadius: 14, margin: 0 },
-};

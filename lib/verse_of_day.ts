@@ -9,9 +9,15 @@ export function istDateKey(d = new Date()): string {
 export function verseOfDay(d = new Date()): VerseCard & { date: string } {
   const date = istDateKey(d);
   const days = Math.floor(Date.parse(date + "T00:00:00Z") / 86_400_000);
-  const refs = VERSE_BANK.map((v) => v.ref);
-  // Fixed shuffle step so consecutive days don't follow chapter order.
-  const ref = refs[(days * 7) % refs.length];
+  // Fixed shuffled order that visits every verse once before any repeats.
+  const refs = VERSE_BANK.map((v) => v.ref).sort((a, b) => hash(a) - hash(b));
+  const ref = refs[days % refs.length];
   const card = verseCard(ref) ?? { ref, layman: "", managerLens: "", practicalStep: "" };
   return { ...card, date };
+}
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
 }

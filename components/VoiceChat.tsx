@@ -30,7 +30,7 @@ function clean(s: string) {
 export default function VoiceChat({ onUtterance }: { onUtterance: (text: string) => Promise<string | null> }) {
   const [supported, setSupported] = useState(false);
   const [phase, setPhase] = useState<Phase>("off");
-  const [lang, setLang] = useState<"hi-IN" | "en-IN">("hi-IN");
+  const [lang, setLang] = useState<"hi-IN" | "en-IN">("en-IN");
   const [heard, setHeard] = useState("");
   const activeRef = useRef(false);
   const recRef = useRef<Recognition | null>(null);

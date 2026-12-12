@@ -17,7 +17,7 @@ type Recognition = {
 export default function MicButton({ onText }: { onText: (text: string) => void }) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
-  const [lang, setLang] = useState<"hi-IN" | "en-IN">("hi-IN");
+  const [lang, setLang] = useState<"hi-IN" | "en-IN">("en-IN");
   const recRef = useRef<Recognition | null>(null);
 
   useEffect(() => {

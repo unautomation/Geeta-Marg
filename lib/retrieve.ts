@@ -1,7 +1,5 @@
 import { VERSE_BANK, Verse } from "./verse_bank";
 
-// Fallback verses used when nothing in the message matches a tag.
-const GENERAL: string[] = ["2.47", "2.48", "6.5"];
 
 // Score each verse by how many of its tags appear in the user's message.
 export function retrieveVerses(message: string, limit = 4): Verse[] {
@@ -17,14 +15,15 @@ export function retrieveVerses(message: string, limit = 4): Verse[] {
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score);
 
-  if (scored.length === 0) {
-    return VERSE_BANK.filter((v) => GENERAL.includes(v.ref));
-  }
+  // No match means the person hasn't described a problem yet (e.g. "hi, can you hear me?"):
+  // share no verses until there is something real to respond to.
+  if (scored.length === 0) return [];
   return scored.slice(0, limit).map((s) => s.verse);
 }
 
 // Build the grounding block the model must follow.
 export function groundingBlock(verses: Verse[]): string {
+  if (verses.length === 0) return "";
   const lines = verses.map((v) => `- Bhagavad Gita ${v.ref}: ${v.meaning}`);
   return [
     "VERSES YOU MAY CITE (use only these, by their reference):",
