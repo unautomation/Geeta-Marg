@@ -31,6 +31,9 @@ export default function Learn() {
     <main style={s.page}>
       <SiteHeader active="learn" lang={lang} compact />
       <h1 style={s.h1}>{t.learnTitle}</h1>
+      <a href="/learn/full" style={{ display: "block", textAlign: "center", padding: "14px", borderRadius: 14, background: "linear-gradient(135deg,#8A4B2A,#C9A46A)", color: "#FFF8EE", fontWeight: 700, fontSize: 16, textDecoration: "none" }}>
+        📖 {lang === "hi" ? "पूरी गीता सीखें: 18 अध्याय, 700 श्लोक" : "Learn the full Gita: 18 chapters, 700 verses"}
+      </a>
       <div style={s.progress}><div style={{ ...s.bar, width: `${((i + 1) / CARDS.length) * 100}%` }} /></div>
       <div style={s.count}>{i + 1} / {CARDS.length}</div>
 

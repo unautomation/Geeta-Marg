@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, CSSProperties } from "react";
 import type { User } from "@supabase/supabase-js";
 import { GUIDES, Guide, GuideId, loadDefaultGuide, saveDefaultGuide } from "@/lib/guides";
 import GuidePicker, { hiName } from "@/components/GuidePicker";
@@ -94,6 +94,7 @@ export default function Home() {
   const [lang, setLang] = useState<Lang>("en");
   const [defaultGuide, setDefaultGuide] = useState<GuideId | null>(null);
   const [pLang, setPLang] = useState<Lang>("en");
+  const chatRef = useRef<HTMLElement | null>(null);
   const [picker, setPicker] = useState(false);
 
   useEffect(() => {
@@ -106,6 +107,11 @@ export default function Home() {
     if (d) setGuideId((cur) => cur ?? d);
     setPinned(loadPinned());
   }, []);
+
+  useEffect(() => {
+    const el = chatRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, loading]);
 
   const guide: Guide | null = guideId ? GUIDES[guideId] : null;
   const t = DICT[lang];
@@ -499,9 +505,9 @@ export default function Home() {
     );
   }
 
-  // Screen 3: the chat.
+  // Screen 3: the chat (fixed full-screen app: only the conversation scrolls).
   return (
-    <main style={styles.page}>
+    <main style={styles.appPage}>
       <div style={styles.appBar}>
         <button style={styles.iconBtn} onClick={() => { setDrawer((d) => !d); setVersesOpen(false); }} aria-label="Open chat history" title="Chats">☰</button>
         <a href="/" style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }} aria-label="Geeta Marg">
@@ -514,10 +520,11 @@ export default function Home() {
         </button>
       </div>
       {(drawer || versesOpen) && <div style={styles.backdrop} onClick={() => { setDrawer(false); setVersesOpen(false); }} />}
-      <div style={styles.layout}>
+      <div style={styles.appLayout}>
         <aside style={{ ...styles.sidebar, ...styles.drawer, transform: drawer ? "translateX(0)" : "translateX(-105%)" }} aria-label="Chat history" aria-hidden={!drawer}>
           <button style={styles.newChat} onClick={startNewChat}>{t.newChat}</button>
-          <a href="/learn" style={{ ...styles.footerLink, padding: "6px 4px", fontWeight: 600 }}>📚 {t.learn}</a>
+          <a href="/learn" style={styles.learnBtn}>📚 {t.learn}</a>
+          <a href="/plan" style={{ ...styles.footerLink, padding: "4px", fontWeight: 600 }}>⭐ {t.plan}</a>
           <Streak supabase={supabase} refreshKey={streakKey} />
           {history.length === 0 && <p style={styles.panelEmpty}>{t.chatsEmpty}</p>}
           {history.map((c) => {
@@ -559,7 +566,7 @@ export default function Home() {
           </div>
         </aside>
 
-        <div style={styles.main}>
+        <div style={{ ...styles.appMain, overflowY: guide ? "hidden" : "auto" }}>
           {!guide && (
             <>
               <VerseOfDay lang={lang} onOpen={(v) => setOpen(v)} />
@@ -576,7 +583,7 @@ export default function Home() {
                 <button style={styles.link} onClick={() => setPicker(true)}>{t.changeGuide}</button>
               </div>
 
-              <section style={styles.chat} aria-live="polite">
+              <section ref={chatRef} style={styles.chatScroll} aria-live="polite">
                 {messages.length === 0 && <div style={styles.botBubble}>{lang === "hi" ? guide.introHi : guide.intro}</div>}
                 {messages.map((m, i) => (
                   <div key={i} style={m.role === "user" ? styles.userBubble : styles.botBubble}>
@@ -589,7 +596,7 @@ export default function Home() {
               </section>
 
               {remaining !== null && (
-                <p style={styles.count}>Message {limitMax !== null && remaining !== null ? limitMax - remaining : 0} of {limitMax ?? "∞"} today</p>
+                <p style={styles.count}>{lang === "hi" ? "संदेश" : "Message"} {limitMax !== null && remaining !== null ? limitMax - remaining : 0} of {limitMax ?? "∞"} today</p>
               )}
 
               <VoiceChat onUtterance={(t) => send(t)} />
@@ -600,7 +607,7 @@ export default function Home() {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={t.placeholder}
                   maxLength={MAX_CHARS}
-                  rows={4}
+                  rows={2}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -611,7 +618,7 @@ export default function Home() {
                 <MicButton onText={(t) => setInput((prev) => (prev ? `${prev} ${t}` : t).slice(0, MAX_CHARS))} />
                 <button style={styles.button} type="submit" disabled={loading}>{t.send}</button>
               </form>
-              <p style={styles.count}>{input.length} / {MAX_CHARS}</p>
+              {input.length > 800 && <p style={styles.count}>{input.length} / {MAX_CHARS}</p>}
             </>
           )}
         </div>
@@ -624,7 +631,7 @@ export default function Home() {
           )}
           {panel.map((c) => (
             <button key={c.ref} style={styles.verseItem} onClick={() => setOpen(c)}>
-              <strong style={{ color: "#8A4B2A" }}>Bhagavad Gita {c.ref}</strong>
+              <strong style={{ color: "#8A4B2A" }}>{t.gita} {c.ref}</strong>
               <span style={{ fontSize: 13, color: "#7A5C45" }}>
                 {c.layman.length > 90 ? c.layman.slice(0, 90) + "…" : c.layman}
               </span>
@@ -633,7 +640,7 @@ export default function Home() {
         </aside>
       </div>
 
-      <div style={styles.adBar}><AdSlot /></div>
+      <div style={styles.adBar}><AdSlot plan={profile?.plan} /></div>
 
       {picker && (
         <div style={styles.overlay} role="dialog" aria-modal="true" onClick={() => setPicker(false)}>
@@ -731,7 +738,12 @@ const styles: Record<string, CSSProperties> = {
   iconBtn: { background: "rgba(255,248,238,0.15)", border: "none", color: "#FFF8EE", fontSize: 20, width: 40, height: 40, borderRadius: 10, cursor: "pointer", lineHeight: 1 },
   backdrop: { position: "fixed", inset: 0, background: "rgba(61,43,31,0.35)", zIndex: 40 },
   drawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: 290, maxWidth: "85vw", zIndex: 45, borderRadius: "0 14px 14px 0", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "4px 0 20px rgba(0,0,0,0.15)" },
-  adBar: { marginTop: "auto" },
+  adBar: { flexShrink: 0, paddingBottom: "env(safe-area-inset-bottom)" },
+  appPage: { maxWidth: 1180, margin: "0 auto", padding: "8px 10px 0", fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", height: "100dvh", overflow: "hidden", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, color: "#3D2B1F", background: "#FFF4E3" },
+  appLayout: { flex: 1, minHeight: 0, display: "flex" },
+  appMain: { flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 8 },
+  chatScroll: { flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: 10, padding: "6px 2px" },
+  learnBtn: { display: "block", textAlign: "center", padding: "12px 14px", fontSize: 16, fontWeight: 700, borderRadius: 12, background: "linear-gradient(135deg,#0F4C4A,#2F6F73)", color: "#FFF8EE", textDecoration: "none", margin: "4px 0" },
   rightDrawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: 300, maxWidth: "85vw", zIndex: 45, borderRadius: "14px 0 0 14px", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "-4px 0 20px rgba(0,0,0,0.15)" },
   layout: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" },
   sidebar: { flex: "0 1 230px", background: "#FFFDF8", borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 200, boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },

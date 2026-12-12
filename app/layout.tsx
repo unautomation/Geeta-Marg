@@ -12,8 +12,8 @@ export const viewport = { themeColor: "#8A4B2A", width: "device-width", initialS
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body style={{ margin: 0, background: "#fffdf8" }}>
+    <html lang="en" style={{ overscrollBehavior: "none" }}>
+      <body style={{ margin: 0, background: "#FFF4E3", overscrollBehavior: "none" }}>
         {children}
         <PwaRegister />
       </body>

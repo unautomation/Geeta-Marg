@@ -7,7 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // null means unlimited.
 export const PLAN_LIMITS: Record<string, number | null> = {
   free: 12,
-  premium: 75,
+  premium: null, // Premium ₹100/month: unlimited chat, no ads
   pro: null,
 };
 

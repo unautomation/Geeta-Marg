@@ -1,18 +1,21 @@
-// Ad space. Shows a placeholder until Google AdSense is approved.
-// When approved, replace the placeholder with the AdSense code Google gives you.
-// Hide it for paid users (premium and pro) once plans are live.
-export default function AdSlot() {
+// Ad space: a slim bottom banner (like standard 320x50 mobile banners).
+// Shown only to free users; Premium removes all ads.
+// When AdSense/AdMob is approved, put the ad code inside the box below.
+export function showsAds(plan?: string | null) {
+  return !plan || plan === "free";
+}
+
+export default function AdSlot({ plan }: { plan?: string | null }) {
+  if (!showsAds(plan)) return null;
   return (
     <div
       style={{
-        border: "1px dashed #E8D5B5",
-        borderRadius: 12,
-        padding: 8,
+        height: 50,
+        borderTop: "1px solid #E8D5B5",
         textAlign: "center",
-        fontSize: 12,
-        color: "#7A5C45",
+        fontSize: 11,
+        color: "#9A7F68",
         background: "#FFFDF8",
-        minHeight: 90,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

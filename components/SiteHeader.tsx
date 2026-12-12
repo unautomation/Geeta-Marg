@@ -2,11 +2,12 @@
 import type { CSSProperties } from "react";
 import { DICT, type Lang } from "@/lib/i18n";
 
-export type Tab = "home" | "learn" | "about" | "support" | "contact" | "legal" | "settings";
+export type Tab = "home" | "learn" | "plan" | "about" | "support" | "contact" | "legal" | "settings";
 
 const TABS: { id: Tab; href: string }[] = [
   { id: "home", href: "/" },
   { id: "learn", href: "/learn" },
+  { id: "plan", href: "/plan" },
   { id: "about", href: "/about" },
   { id: "support", href: "/support" },
   { id: "contact", href: "/contact" },

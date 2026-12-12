@@ -13,7 +13,7 @@ export function setLangClient(l: Lang) {
 
 const en = {
   // tabs
-  home: "Home", about: "About", support: "Support", contact: "Contact", legal: "Privacy & Terms", settings: "Settings", learn: "Learn Gita",
+  home: "Home", about: "About", support: "Support", contact: "Contact", legal: "Privacy & Terms", settings: "Settings", learn: "Learn Gita", plan: "Your Plan",
   tagline: "Share what's on your mind, and find a calm path.",
   // sign in
   signUpTitle: "Sign up or sign in, free",
@@ -49,7 +49,7 @@ const en = {
 type Dict = typeof en;
 
 const hi: Dict = {
-  home: "होम", about: "परिचय", support: "सहायता", contact: "संपर्क", legal: "गोपनीयता और शर्तें", settings: "सेटिंग्स", learn: "गीता सीखें",
+  home: "होम", about: "परिचय", support: "सहायता", contact: "संपर्क", legal: "गोपनीयता और शर्तें", settings: "सेटिंग्स", learn: "गीता सीखें", plan: "आपका प्लान",
   tagline: "जो मन में है, कहिए, और शांत राह पाइए।",
   signUpTitle: "मुफ़्त साइन अप या साइन इन करें",
   aiNotice: "आप एक AI मार्गदर्शक से बात कर रहे हैं। यह कोई असली व्यक्ति, पुजारी, लाइसेंसधारी काउंसलर, डॉक्टर या वकील नहीं है। आपातकाल में 112 पर कॉल करें। मानसिक स्वास्थ्य सहायता के लिए टेली-मानस 14416 पर कॉल करें।",
