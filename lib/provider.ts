@@ -6,7 +6,7 @@ export type ChatMessage = { role: "user" | "assistant"; content: string };
 // Optional settings for a single call.
 // model: Groq model override (used by the Mind Prism and memory, which run on a small fast model).
 // maxTokens: reply length cap. json: ask for a JSON object (Groq, OpenAI, Ollama).
-export type CallOptions = { model?: string; maxTokens?: number; json?: boolean };
+export type CallOptions = { model?: string; maxTokens?: number; json?: boolean; temperature?: number };
 
 export class ProviderError extends Error {
   status: number;
@@ -53,6 +53,7 @@ async function callOllama(system: string, messages: ChatMessage[], opts: CallOpt
     body: JSON.stringify({
       model,
       max_tokens: opts.maxTokens ?? 1200,
+        temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
       messages: [{ role: "system", content: system }, ...messages],
     }),
@@ -98,6 +99,7 @@ async function callAnthropic(system: string, messages: ChatMessage[], opts: Call
     body: JSON.stringify({
       model: "claude-haiku-5-5",
       max_tokens: opts.maxTokens ?? 1200,
+        temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
       system,
       messages,
     }),
@@ -141,6 +143,7 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
       body: JSON.stringify({
         model,
         max_tokens: opts.maxTokens ?? 1200,
+        temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
         ...(opts.json ? { response_format: { type: "json_object" } } : {}),
         messages: [{ role: "system", content: system }, ...messages],
       }),
@@ -196,6 +199,7 @@ async function callBackups(system: string, messages: ChatMessage[], opts: CallOp
         body: JSON.stringify({
           model: b.model,
           max_tokens: opts.maxTokens ?? 1200,
+        temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
           messages: [{ role: "system", content: system }, ...messages],
         }),
       });

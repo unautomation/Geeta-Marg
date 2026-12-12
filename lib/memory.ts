@@ -75,7 +75,7 @@ export async function refreshMemory(
 // The block the guide sees at the top of each reply.
 export function memoryBlock(m: UserMemory | null): string {
   if (!m || !m.enabled || (!m.summary && !m.style)) return "";
-  return `WHAT YOU KNOW ABOUT THIS PERSON FROM EARLIER CHATS (use it naturally; do not say "I remember" or recite it back):
+  return `BACKGROUND FROM EARLIER CHATS (background only: use it ONLY if the latest message is about the same topic; never steer the conversation back to it; do not say "I remember" or recite it back):
 ${m.summary ? `Situation: ${m.summary}` : ""}
-${m.style ? `How they like to be guided: ${m.style}. Follow this.` : ""}`.trim();
+${m.style ? `How they like to be guided: ${m.style}. Follow this style.` : ""}`.trim();
 }

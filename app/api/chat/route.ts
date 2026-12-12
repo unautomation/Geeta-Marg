@@ -88,7 +88,7 @@ export async function POST(req: Request) {
   }
 
   // 6. Conversation, verses and side panel, as before.
-  const messages = raw.slice(-24).map((m) => ({
+  const messages = raw.slice(-12).map((m) => ({
     role: m.role,
     content: String(m.content).slice(0, MAX_MESSAGE_CHARS),
   }));
@@ -142,6 +142,10 @@ export async function POST(req: Request) {
     insightsBlock(insights),
     modeInstruction(mode, prism),
     languageInstruction(detectLanguage(lastText)),
+    // Gita moment: an explicit "as per the Gita" framing every third guiding reply, or whenever the person asks about the Gita.
+    mode !== "clarify" && mode !== "listen" && replyVerses.length && (userTurn % 3 === 2 || /gita|geeta|गीता|krishna|कृष्ण|shlok|श्लोक/i.test(lastText))
+      ? "GITA MOMENT: in this reply, state explicitly what the Gita says about this situation and how it says to act, citing the chapter and verse from the list below."
+      : "",
     mode === "clarify" ? "" : replyVerses.length ? groundingBlock(replyVerses) : "The person has not described a specific problem yet. Do not quote or cite any Gita verse in this reply; respond warmly and invite them to share what is on their mind.",
   ]
     .filter(Boolean)
@@ -153,7 +157,8 @@ export async function POST(req: Request) {
     ? refreshMemory(admin, user.id, memory, messages)
     : Promise.resolve();
   try {
-    reply = await generateReply(system, messages, { maxTokens: mode === "clarify" ? 300 : 1200 });
+    // Latest message is restated at the end so the model answers it, not an older topic.
+    reply = await generateReply(system + `\n\nTHE PERSON'S LATEST MESSAGE (answer this): "${lastText.slice(0, 600)}"`, messages, { maxTokens: mode === "clarify" ? 300 : 1200 });
   } catch (err) {
     await memoryJob;
     const status = err instanceof ProviderError ? err.status : 500;
