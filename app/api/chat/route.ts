@@ -4,6 +4,7 @@ import { retrieveVerses, groundingBlock } from "@/lib/retrieve";
 import { getGuide, DISCLOSURE } from "@/lib/guides";
 import { generateReply, ProviderError } from "@/lib/provider";
 import { verseCard } from "@/lib/verse_lookup";
+import { pickVerses } from "@/lib/pickVerses";
 import { createUserClient, createAdminClient } from "@/lib/supabase/server";
 import { checkLimit, recordMessage, MAX_MESSAGE_CHARS } from "@/lib/limits";
 import { readPrism, decideMode, modeInstruction, countQuestions } from "@/lib/prism";
@@ -93,10 +94,9 @@ export async function POST(req: Request) {
   }));
   const userTurn = raw.filter((m) => m.role === "user").length;
 
-  const replyVerses = retrieveVerses(lastText, 3);
+  let replyVerses = retrieveVerses(lastText, 3);
   const allUserText = messages.filter((m) => m.role === "user").map((m) => m.content).join(" ");
-  const panelRefs = retrieveVerses(allUserText, 5).map((v) => v.ref);
-  const panel = panelRefs.map((r) => verseCard(r)).filter(Boolean);
+  let panelVerses = retrieveVerses(allUserText, 5);
 
   // 7. Mind Prism + memory + learned rules, in parallel (none of them can break the chat).
   const admin = createAdminClient();
@@ -109,6 +109,18 @@ export async function POST(req: Request) {
   // Close last turn's prediction with what the person actually did.
   const resolveJob = resolvePrediction(admin, user.id, body.chatId ?? null, userTurn, prism);
   const mode = decideMode(messages, prism);
+
+  // Keyword matching misses most real problems; once the person has shared something real,
+  // let the model choose fitting verses from our bank. Small talk still gets none.
+  const sharedProblem = prism.intent !== "chat" && (prism.clarity !== "vague" || !!prism.problem?.trim());
+  if (!panelVerses.length && (sharedProblem || userTurn >= 3)) {
+    const picked = await pickVerses(allUserText, 5);
+    panelVerses = picked;
+    if (!replyVerses.length) replyVerses = picked.slice(0, 3);
+  } else if (!replyVerses.length && panelVerses.length && sharedProblem) {
+    replyVerses = panelVerses.slice(0, 3);
+  }
+  const panel = panelVerses.map((v) => verseCard(v.ref)).filter(Boolean);
   const questionsAsked = countQuestions(messages);
 
   const card = guide.card;

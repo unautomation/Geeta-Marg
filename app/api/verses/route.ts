@@ -5,6 +5,7 @@ import { createUserClient } from "@/lib/supabase/server";
 import { retrieveVerses } from "@/lib/retrieve";
 import { verseCard } from "@/lib/verse_lookup";
 import { decryptText } from "@/lib/crypto";
+import { pickVerses } from "@/lib/pickVerses";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,12 @@ export async function GET(req: Request) {
     for (const v of retrieveVerses(soFar, 5)) {
       if (seen.has(v.ref)) continue;
       seen.add(v.ref);
+      const card = verseCard(v.ref);
+      if (card) panel.push(card);
+    }
+  }
+  if (!panel.length && userTexts.length) {
+    for (const v of await pickVerses(userTexts.join(" "), 5)) {
       const card = verseCard(v.ref);
       if (card) panel.push(card);
     }
