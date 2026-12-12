@@ -68,7 +68,7 @@ async function makeStory(v: Vod): Promise<Blob | null> {
   ctx.fillStyle = "#E8C98A"; ctx.font = "600 38px system-ui, sans-serif";
   ctx.fillText("Ask your own question free", W / 2, H - 200);
   ctx.fillStyle = "#FFFFFF"; ctx.font = "36px system-ui, sans-serif";
-  ctx.fillText(SITE, W / 2, H - 145);
+  ctx.fillText("Geeta-Marg", W / 2, H - 145);
   return new Promise((r) => c.toBlob((b) => r(b), "image/png"));
 }
 

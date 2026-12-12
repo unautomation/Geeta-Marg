@@ -67,7 +67,7 @@ function makeCard(text: string, guideName: string): Blob | null {
 
   ctx.fillStyle = "#8A4B2A";
   ctx.font = "600 32px system-ui, sans-serif";
-  ctx.fillText(`Ask your own question free: ${SITE}`, PAD, H - 110);
+  ctx.fillText("Ask your own question free on Geeta-Marg", PAD, H - 110);
 
   // Synchronous on purpose: the share menu only opens if share() follows the tap immediately.
   const data = atob(canvas.toDataURL("image/png").split(",")[1]);

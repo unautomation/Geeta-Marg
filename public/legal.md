@@ -7,7 +7,7 @@ Draft for review. A qualified lawyer should check these before public launch.
 Last updated: 6 December 2026
 
 Who runs this service
-Udit Shandilya, operating Geeta Marg AI (a UN Automation venture). The company name and address will be added once the company is registered.
+Geeta Marg AI is a UN Automation venture. The company name and address will be added once the company is registered.
 Contact for privacy questions: unautomation.ops@gmail.com
 Grievance Officer: Satya Prakash Sharma, satprasharma@gmail.com
 
