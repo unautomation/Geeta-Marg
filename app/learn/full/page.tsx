@@ -34,6 +34,8 @@ export default function FullGita() {
   const [showMap, setShowMap] = useState(false);
   const [swipes, setSwipes] = useState(0);
   const [adOpen, setAdOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [qErr, setQErr] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const { plan } = usePlan();
   const shlokas = useShlokas();
@@ -68,14 +70,25 @@ export default function FullGita() {
     setI(target);
   }
   const [ch, vs] = ref.split(".").map(Number);
+  const chap = CHAPTERS[ch - 1];
   const chapterStart = (c: number) => ALL_REFS.indexOf(`${c}.1`);
   const nextVerse = () => move(i + 1);
   const prevVerse = () => move(i - 1);
   const nextChapter = () => ch < 18 && move(chapterStart(ch + 1));
   const prevChapter = () => move(chapterStart(ch > 1 && vs === 1 ? ch - 1 : ch));
 
+  function jump(r: string) {
+    const idx = ALL_REFS.indexOf(r);
+    if (idx >= 0) { setI(idx); setAdOpen(false); setQErr(false); return true; }
+    setQErr(true); return false;
+  }
+  function search() {
+    const m = q.trim().match(/^(\d{1,2})\D+(\d{1,2})$/) ?? q.trim().match(/^(\d{1,2})$/);
+    if (!m) { setQErr(true); return; }
+    if (jump(`${Number(m[1])}.${m[2] ? Number(m[2]) : 1}`)) setQ("");
+  }
+
   const c = content(ref, lang);
-  const chap = CHAPTERS[ch - 1];
 
   return (
     <main style={s.page}>
@@ -84,6 +97,19 @@ export default function FullGita() {
         <a href="/learn" style={s.small}>← {hi ? "27 मुख्य श्लोक" : "27 key verses"}</a>
         <button style={s.mapBtn} onClick={() => setShowMap((m) => !m)}>🗓 {hi ? "श्लोक मानचित्र" : "Verse map"}</button>
       </div>
+      <div style={s.finder}>
+        <select aria-label={hi ? "अध्याय" : "Chapter"} style={s.sel} value={ch} onChange={(e) => jump(`${e.target.value}.1`)}>
+          {CHAPTERS.map((cp) => <option key={cp.n} value={cp.n}>{hi ? `अध्याय ${cp.n}` : `Chapter ${cp.n}`}</option>)}
+        </select>
+        <select aria-label={hi ? "श्लोक" : "Verse"} style={s.sel} value={vs} onChange={(e) => jump(`${ch}.${e.target.value}`)}>
+          {Array.from({ length: chap.verses }, (_, k) => <option key={k} value={k + 1}>{hi ? `श्लोक ${k + 1}` : `Verse ${k + 1}`}</option>)}
+        </select>
+        <form style={{ display: "flex", flex: 1, gap: 4, minWidth: 140 }} onSubmit={(e) => { e.preventDefault(); search(); }}>
+          <input style={{ ...s.sel, flex: 1, minWidth: 0, borderColor: qErr ? "#9B3D2A" : "#E6D7C3" }} inputMode="decimal" placeholder={hi ? "जैसे 2.47" : "e.g. 2.47"} value={q} onChange={(e) => { setQ(e.target.value); setQErr(false); }} />
+          <button type="submit" style={s.go}>{hi ? "जाएँ" : "Go"}</button>
+        </form>
+      </div>
+      {qErr && <div style={{ ...s.hint, color: "#9B3D2A" }}>{hi ? "ऐसा श्लोक नहीं मिला। अध्याय 1–18 और सही श्लोक संख्या लिखें, जैसे 2.47" : "No such verse. Use chapter 1–18 and a valid verse number, e.g. 2.47"}</div>}
       <div style={s.chapter}>{hi ? `अध्याय ${ch} · ${chap.hi}` : `Chapter ${ch} · ${chap.en}`}</div>
       <div style={s.progress}><div style={{ ...s.bar, width: `${(read.size / ALL_REFS.length) * 100}%` }} /></div>
       <div style={s.count}>{read.size} / {ALL_REFS.length} {hi ? "पढ़े गए" : "read"}</div>
@@ -166,6 +192,9 @@ export default function FullGita() {
 
 const s: Record<string, CSSProperties> = {
   page: { maxWidth: 640, margin: "0 auto", padding: 12, fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", color: "#3D2B1F", background: "#FFF4E3", minHeight: "100dvh", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10 },
+  finder: { display: "flex", gap: 6, flexWrap: "wrap" },
+  sel: { padding: "8px 10px", fontSize: 15, borderRadius: 10, border: "1px solid #E6D7C3", background: "#FFFDF8", color: "#3D2B1F" },
+  go: { padding: "8px 12px", fontSize: 14, borderRadius: 10, border: "none", background: "#2F6F73", color: "#FFF8EE", fontWeight: 700 },
   row: { display: "flex", justifyContent: "space-between", alignItems: "center" },
   small: { color: "#2F6F73", fontWeight: 600, fontSize: 13, textDecoration: "none" },
   mapBtn: { border: "1px solid #2F6F73", background: "#FFFDF8", color: "#2F6F73", borderRadius: 999, padding: "6px 12px", fontWeight: 600, fontSize: 13, cursor: "pointer" },
