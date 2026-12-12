@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { VerseCard } from "@/lib/verse_lookup";
 import { VERSE_HI } from "@/lib/verse_hi";
 import { DICT, type Lang } from "@/lib/i18n";
+import { useShlokas } from "@/lib/useShlokas";
 
 const SITE = "geeta-marg.vercel.app";
 type Vod = VerseCard & { date: string };
@@ -29,7 +30,7 @@ function loadImg(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-async function makeStory(v: Vod, lang: Lang): Promise<Blob | null> {
+async function makeStory(v: Vod, lang: Lang, dev?: [string, string]): Promise<Blob | null> {
   const t = DICT[lang];
   const main = lang === "hi" ? VERSE_HI[v.ref] ?? v.layman : v.layman;
   const hiFont = lang === "hi" ? '"Noto Sans Devanagari", "Mangal", ' : "";
@@ -56,12 +57,18 @@ async function makeStory(v: Vod, lang: Lang): Promise<Blob | null> {
   ctx.fillText(`${t.storyVod} · ${d.toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "long" })}`, W / 2, 465);
 
   ctx.fillStyle = "#E8C98A"; ctx.font = "600 64px Georgia, serif";
-  ctx.fillText(`${t.gita} ${v.ref}`, W / 2, 700);
+  if (dev) {
+    ctx.fillStyle = "#F6E7C8"; ctx.font = '38px "Noto Serif Devanagari", "Noto Sans Devanagari", serif';
+    let dy = 560;
+    for (const half of dev) for (const l of wrap(ctx, half, W - PAD * 2)) { ctx.fillText(l, W / 2, dy); dy += 52; }
+  }
+  ctx.fillStyle = "#E8C98A"; ctx.font = "600 64px Georgia, serif";
+  ctx.fillText(`${t.gita} ${v.ref}`, W / 2, 790);
   ctx.strokeStyle = "rgba(232,201,138,0.5)"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(W / 2 - 120, 760); ctx.lineTo(W / 2 + 120, 760); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W / 2 - 120, 840); ctx.lineTo(W / 2 + 120, 840); ctx.stroke();
 
   ctx.fillStyle = "#FFFFFF"; ctx.font = `52px ${hiFont}Georgia, serif`;
-  let y = 880;
+  let y = 950;
   for (const l of wrap(ctx, main, W - PAD * 2 - 40).slice(0, 7)) { ctx.fillText(l, W / 2, y); y += 82; }
   y += 30;
   ctx.beginPath(); ctx.moveTo(W / 2 - 120, y); ctx.lineTo(W / 2 + 120, y); ctx.stroke();
@@ -83,6 +90,7 @@ async function makeStory(v: Vod, lang: Lang): Promise<Blob | null> {
 
 export default function VerseOfDay({ onOpen, lang = "en" }: { onOpen?: (v: VerseCard) => void; lang?: Lang }) {
   const t = DICT[lang];
+  const shlokas = useShlokas();
   const [v, setV] = useState<Vod | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -97,8 +105,9 @@ export default function VerseOfDay({ onOpen, lang = "en" }: { onOpen?: (v: Verse
   useEffect(() => {
     if (!v?.layman) return;
     setFile(null);
-    makeStory(v, lang).then((b) => b && setFile(new File([b], `geeta-marg-verse-${v.date}.png`, { type: "image/png" })));
-  }, [v, lang]);
+    if (!shlokas) return;
+    makeStory(v, lang, shlokas[v.ref]?.dev).then((b) => b && setFile(new File([b], `geeta-marg-verse-${v.date}.png`, { type: "image/png" })));
+  }, [v, lang, shlokas]);
 
   function share() {
     if (!v) return;
@@ -120,6 +129,11 @@ export default function VerseOfDay({ onOpen, lang = "en" }: { onOpen?: (v: Verse
   return (
     <div style={{ background: "linear-gradient(135deg,#0F4C4A,#06302F)", color: "#fff", borderRadius: 16, padding: "16px 18px", margin: "0 0 14px" }}>
       <div style={{ fontSize: 12, letterSpacing: 1, color: "#E8C98A", fontWeight: 700 }}>{t.vod} · {lang === "hi" ? "गीता" : "GITA"} {v.ref}</div>
+      {shlokas?.[v.ref] && (
+        <div style={{ color: "#F6E7C8", fontSize: 15, lineHeight: 1.6, marginTop: 10, fontFamily: '"Noto Serif Devanagari", serif' }}>
+          {shlokas[v.ref].dev.map((l, i) => <div key={i}>{l}</div>)}
+        </div>
+      )}
       <button type="button" onClick={() => onOpen?.(v)} style={{ background: "none", border: "none", color: "#fff", textAlign: "left", padding: 0, margin: "12px 0 14px", fontSize: 17, lineHeight: 1.5, fontFamily: "Georgia, serif", cursor: "pointer" }}>
         {lang === "hi" ? VERSE_HI[v.ref] ?? v.layman : v.layman}
       </button>

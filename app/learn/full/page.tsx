@@ -11,6 +11,8 @@ import { VERSE_HI } from "@/lib/verse_hi";
 import { getLangClient, type Lang } from "@/lib/i18n";
 import { usePlan } from "@/lib/usePlan";
 import { showsAds } from "@/components/AdSlot";
+import { useShlokas } from "@/lib/useShlokas";
+import ShlokaBlock from "@/components/ShlokaBlock";
 
 const POS = "gm_full_pos";
 const READ = "gm_full_read";
@@ -34,6 +36,7 @@ export default function FullGita() {
   const [adOpen, setAdOpen] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const { plan } = usePlan();
+  const shlokas = useShlokas();
   const hi = lang === "hi";
 
   useEffect(() => {
@@ -107,6 +110,7 @@ export default function FullGita() {
           }}
         >
           <div style={s.ref}>{hi ? "श्रीमद्भगवद्गीता" : "Bhagavad Gita"} {ref}</div>
+          <ShlokaBlock s={shlokas?.[ref]} />
           {c.meaning ? (
             <>
               <h2 style={s.h2}>{hi ? "अर्थ" : "Meaning"}</h2>
@@ -115,7 +119,7 @@ export default function FullGita() {
               {c.task && (<><h2 style={s.h2}>{hi ? "आज करके देखें" : "Try today"}</h2><p style={s.p}>{c.task}</p></>)}
             </>
           ) : (
-            <p style={{ ...s.p, textAlign: "center", marginTop: 40 }}>{hi ? "इस श्लोक का अर्थ तैयार किया जा रहा है और जल्द यहाँ आएगा।" : "The meaning of this verse is being prepared and will appear here soon."}</p>
+            <p style={{ ...s.p, textAlign: "center", marginTop: 14, fontSize: 13, opacity: 0.8 }}>{hi ? "इस श्लोक का सरल अर्थ जल्द यहाँ आएगा।" : "A plain-language meaning for this verse is coming soon."}</p>
           )}
         </article>
       )}

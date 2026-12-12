@@ -5,6 +5,8 @@ import type { User } from "@supabase/supabase-js";
 import { GUIDES, Guide, GuideId, loadDefaultGuide, saveDefaultGuide } from "@/lib/guides";
 import GuidePicker, { hiName } from "@/components/GuidePicker";
 import { VERSE_HI } from "@/lib/verse_hi";
+import { useShlokas } from "@/lib/useShlokas";
+import ShlokaBlock from "@/components/ShlokaBlock";
 import { DICT, getLangClient, setLangClient, type Lang } from "@/lib/i18n";
 import type { VerseCard } from "@/lib/verse_lookup";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
@@ -95,6 +97,7 @@ export default function Home() {
   const [defaultGuide, setDefaultGuide] = useState<GuideId | null>(null);
   const [pLang, setPLang] = useState<Lang>("en");
   const chatRef = useRef<HTMLElement | null>(null);
+  const shlokas = useShlokas();
   const [picker, setPicker] = useState(false);
 
   useEffect(() => {
@@ -684,6 +687,7 @@ export default function Home() {
                 <button style={styles.close} onClick={() => setOpen(null)} aria-label="Close">×</button>
               </span>
             </div>
+            <ShlokaBlock s={shlokas?.[open.ref]} dark={false} />
             {lang === "hi" && VERSE_HI[open.ref] && (
               <>
                 <h4 style={styles.modalH4}>{t.meaning}</h4>

@@ -6,6 +6,8 @@ import { VERSE_BANK } from "@/lib/verse_bank";
 import { verseCard } from "@/lib/verse_lookup";
 import { VERSE_HI } from "@/lib/verse_hi";
 import { DICT, getLangClient, type Lang } from "@/lib/i18n";
+import { useShlokas } from "@/lib/useShlokas";
+import ShlokaBlock from "@/components/ShlokaBlock";
 
 const order = (r: string) => r.split(".").map(Number).reduce((a, n, i) => a + n * (i === 0 ? 1000 : 1), 0);
 const CARDS = [...VERSE_BANK].sort((a, b) => order(a.ref) - order(b.ref)).map((v) => verseCard(v.ref)!).filter(Boolean);
@@ -15,6 +17,7 @@ export default function Learn() {
   const [lang, setLang] = useState<Lang>("en");
   const [i, setI] = useState(0);
   const startX = useRef<number | null>(null);
+  const shlokas = useShlokas();
   const t = DICT[lang];
 
   useEffect(() => {
@@ -48,6 +51,7 @@ export default function Learn() {
         }}
       >
         <div style={s.ref}>{t.gita} {c.ref}</div>
+        <ShlokaBlock s={shlokas?.[c.ref]} />
         <h2 style={s.h2}>{t.meaning}</h2>
         <p style={s.big}>{lang === "hi" ? VERSE_HI[c.ref] ?? bank?.meaning : bank?.meaning}</p>
         {lang === "en" && c.layman && c.layman !== bank?.meaning && (
