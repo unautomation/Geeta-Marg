@@ -76,7 +76,7 @@ function makeCard(text: string, guideName: string): Blob | null {
   return new Blob([bytes], { type: "image/png" });
 }
 
-export default function ReplyTools({ text, guideName, chatId }: { text: string; guideName: string; chatId?: string | null }) {
+export default function ReplyTools({ text, guideName, chatId, lang }: { text: string; guideName: string; chatId?: string | null; lang?: string }) {
   const [rated, setRated] = useState<0 | 1 | -1>(0);
   const [reported, setReported] = useState(false);
   async function rate(r: 1 | -1, comment?: string) {
@@ -142,19 +142,44 @@ export default function ReplyTools({ text, guideName, chatId }: { text: string; 
     padding: "4px 12px", fontSize: 13, cursor: "pointer",
   } as const;
 
+  const hi = lang === "hi" || isDevanagari(text);
+  const L = hi
+    ? { ask: "क्या यह जवाब मददगार था?", yes: "हाँ", no: "नहीं", thanks: "धन्यवाद! आपकी राय से गाइड बेहतर होता है।", report: "रिपोर्ट", reported: "रिपोर्ट हो गया" }
+    : { ask: "Was this reply helpful?", yes: "Yes", no: "No", thanks: "Thank you! Your feedback helps the guide improve.", report: "Report", reported: "Reported" };
+  // Big, labelled, high-contrast buttons so people actually notice and tap them (min 40px tap target).
+  const rateBtn = (on: boolean) => ({
+    border: `1.5px solid ${on ? "#8A4B2A" : "#C9A46A"}`, background: on ? "#8A4B2A" : "#FFF6E8",
+    color: on ? "#fff" : "#6B3A20", borderRadius: 999, padding: "8px 16px", minHeight: 40,
+    fontSize: 15, fontWeight: 600, cursor: rated ? "default" : "pointer",
+  }) as const;
+
   return (
-    <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-      {canSpeak && (
-        <button type="button" style={btn} onClick={listen}>
-          {speaking ? "■ Stop" : "🔊 Listen"}
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {canSpeak && (
+          <button type="button" style={btn} onClick={listen}>
+            {speaking ? "■ Stop" : "🔊 Listen"}
+          </button>
+        )}
+        <button type="button" style={btn} onClick={share}>
+          ↗ Share
         </button>
-      )}
-      <button type="button" style={btn} onClick={share}>
-        ↗ Share
-      </button>
-      <button type="button" style={{ ...btn, opacity: rated === 1 ? 1 : 0.7 }} onClick={() => rate(1)} aria-label="Good reply" disabled={rated !== 0}>👍</button>
-      <button type="button" style={{ ...btn, opacity: rated === -1 ? 1 : 0.7 }} onClick={() => rate(-1)} aria-label="Bad reply" disabled={rated !== 0}>👎</button>
-      <button type="button" style={{ ...btn, color: "#9B3D2A" }} onClick={report} disabled={reported} aria-label="Report this reply">{reported ? "Reported" : "⚑ Report"}</button>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10, paddingTop: 10, borderTop: "1px dashed #E6D7C3" }}>
+        {rated === 0 ? (
+          <>
+            <span style={{ fontSize: 14, fontWeight: 600, color: "#6B3A20" }}>{L.ask}</span>
+            <button type="button" style={rateBtn(false)} onClick={() => rate(1)} aria-label="Good reply">👍 {L.yes}</button>
+            <button type="button" style={rateBtn(false)} onClick={() => rate(-1)} aria-label="Bad reply">👎 {L.no}</button>
+          </>
+        ) : (
+          <>
+            <button type="button" style={rateBtn(true)} disabled aria-label={rated === 1 ? "Rated good" : "Rated bad"}>{rated === 1 ? `👍 ${L.yes}` : `👎 ${L.no}`}</button>
+            <span style={{ fontSize: 14, color: "#6B3A20" }}>{L.thanks}</span>
+          </>
+        )}
+        <button type="button" style={{ ...btn, color: "#9B3D2A", marginLeft: "auto" }} onClick={report} disabled={reported} aria-label="Report this reply">{reported ? L.reported : `⚑ ${L.report}`}</button>
+      </div>
     </div>
   );
 }
