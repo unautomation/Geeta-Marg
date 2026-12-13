@@ -53,6 +53,14 @@ export default function FullGita() {
   }, []);
 
   const ref = ALL_REFS[i];
+  // While the ad is counting down, the phone's Back button and the menu are frozen too.
+  useEffect(() => {
+    if (!adOpen || adLeft <= 0) return;
+    history.pushState({ adLock: true }, "");
+    const stay = () => history.pushState({ adLock: true }, "");
+    window.addEventListener("popstate", stay);
+    return () => window.removeEventListener("popstate", stay);
+  }, [adOpen, adLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!adOpen || adLeft <= 0) return;
     const t = setTimeout(() => setAdLeft((s) => s - 1), 1000);
@@ -124,14 +132,16 @@ export default function FullGita() {
       <div style={s.count}>{read.size} / {ALL_REFS.length} {hi ? "पढ़े गए" : "read"}</div>
 
       {adOpen ? (
-        <article style={{ ...s.card, background: "#1E1E1E", alignItems: "center", justifyContent: "center", display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "#1E1E1E", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <article style={{ ...s.card, width: "100%", maxWidth: 520, background: "#1E1E1E", alignItems: "center", justifyContent: "center", display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ fontSize: 12, letterSpacing: 1, color: "#BBB" }}>{hi ? "विज्ञापन" : "ADVERTISEMENT"}</div>
           <div style={{ width: "100%", aspectRatio: "16/9", background: "#333", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", color: "#999", fontSize: 13 }}>{hi ? "वीडियो विज्ञापन" : "Video ad"}</div>
-          <a href="/plan" style={{ color: "#E8C98A", fontSize: 13 }}>{hi ? "प्रीमियम लें, विज्ञापन हटाएँ (₹100/माह)" : "Go Premium to remove ads (₹100/month)"}</a>
+          {adLeft <= 0 && <a href="/plan" style={{ color: "#E8C98A", fontSize: 13 }}>{hi ? "प्रीमियम लें, विज्ञापन हटाएँ (₹100/माह)" : "Go Premium to remove ads (₹100/month)"}</a>}
           <button style={{ ...s.btn, opacity: adLeft > 0 ? 0.5 : 1 }} disabled={adLeft > 0} onClick={() => setAdOpen(false)}>
             {adLeft > 0 ? (hi ? `${adLeft} सेकंड में जारी रखें` : `Continue in ${adLeft}s`) : hi ? "जारी रखें →" : "Continue →"}
           </button>
         </article>
+        </div>
       ) : (
         <article
           style={s.card}
