@@ -6,7 +6,12 @@ export type ChatMessage = { role: "user" | "assistant"; content: string };
 // Optional settings for a single call.
 // model: Groq model override (used by the Mind Prism and memory, which run on a small fast model).
 // maxTokens: reply length cap. json: ask for a JSON object (Groq, OpenAI, Ollama).
-export type CallOptions = { model?: string; maxTokens?: number; json?: boolean; temperature?: number };
+export type CallOptions = {
+  model?: string; maxTokens?: number; json?: boolean; temperature?: number;
+  // Short summary of the conversation so far. Added to the instructions ONLY when we had to switch to a
+  // backup model mid-chat, so the new model knows exactly where to pick up.
+  handover?: string;
+};
 
 export class ProviderError extends Error {
   status: number;
@@ -123,12 +128,37 @@ const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3
 // Models Groq reported as not found (retired) on this server instance; skipped until the next deploy.
 const DEAD_MODELS = new Set<string>();
 
-function groqChain(primary: string): string[] {
+// Models hitting rate limits are rested for a few minutes instead of being tried on every message.
+const COOLDOWN = new Map<string, number>();
+
+// Daily model list (table llm_models, refreshed every morning by /api/cron/models). Cached 10 minutes.
+let registry: { at: number; models: string[] } | null = null;
+async function registryModels(): Promise<string[]> {
+  if (registry && Date.now() - registry.at < 600_000) return registry.models;
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
+    if (!url || !key) throw new Error("no db");
+    const r = await fetch(`${url}/rest/v1/llm_models?provider=eq.groq&active=eq.true&select=model_id&order=rank.asc`, {
+      headers: { apikey: key, authorization: `Bearer ${key}` }, cache: "no-store",
+    });
+    const rows = (await r.json()) as { model_id: string }[];
+    registry = { at: Date.now(), models: Array.isArray(rows) ? rows.map((x) => x.model_id) : [] };
+  } catch {
+    registry = { at: Date.now(), models: [] };
+  }
+  return registry.models;
+}
+
+function groqChain(primary: string, available: string[] = []): string[] {
   const extra = (process.env.GROQ_FALLBACK_MODELS ?? DEFAULT_FALLBACKS.join(","))
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
-  return [primary, ...extra.filter((m) => m !== primary)];
+  // Preferred order first; then any other chat model Groq listed this morning, so we never run out.
+  const ordered = [primary, ...extra, ...available];
+  const live = new Set(available);
+  return ordered.filter((m, i, a) => a.indexOf(m) === i && (!available.length || live.has(m) || m === primary));
 }
 
 async function callGroq(system: string, messages: ChatMessage[], opts: CallOptions): Promise<string> {
@@ -138,10 +168,13 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
   // Helper calls (Mind Prism, memory, verse picking, predictions) ask for a small model first, then fall back
   // to the main chat model, so a retired helper model can never silently switch those features off.
   const mainModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  const available = await registryModels();
+  const now = Date.now();
   const chain = (opts.model
-    ? [opts.model, process.env.GROQ_HELPER_MODEL ?? "", ...groqChain(mainModel)]
-    : groqChain(primary)
-  ).filter((m, i, a) => m && a.indexOf(m) === i && !DEAD_MODELS.has(m));
+    ? [opts.model, process.env.GROQ_HELPER_MODEL ?? "", ...groqChain(mainModel, available)]
+    : groqChain(primary, available)
+  ).filter((m, i, a) => m && a.indexOf(m) === i && !DEAD_MODELS.has(m) && !((COOLDOWN.get(m) ?? 0) > now));
+  if (!chain.length) chain.push(primary);
 
   let last: ProviderError | null = null;
   for (const model of chain) {
@@ -159,7 +192,7 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
           temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
           ...(reasoning ? { reasoning_effort: "low" } : {}),
           ...(json ? { response_format: { type: "json_object" } } : {}),
-          messages: [{ role: "system", content: system }, ...messages],
+          messages: [{ role: "system", content: model !== primary && opts.handover ? `${system}\n\n${opts.handover}` : system }, ...messages],
         }),
       });
     let res = await call(!!opts.json);
@@ -181,6 +214,7 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
     }
     last = new ProviderError(res.status, await res.text());
     if (res.status === 404) { DEAD_MODELS.add(model); console.warn(`Groq model not available, skipping from now on: ${model}`); }
+    if (res.status === 429 || res.status === 498) COOLDOWN.set(model, Date.now() + 5 * 60_000);
     // Try the next model for limit / availability problems, and for helper calls on any non-auth error
     // (a helper must never stop at the first model). A bad key (401/403) will not improve.
     if ([401, 403].includes(res.status)) break;
@@ -224,7 +258,7 @@ async function callBackups(system: string, messages: ChatMessage[], opts: CallOp
           model: b.model,
           max_tokens: opts.maxTokens ?? 1200,
         temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
-          messages: [{ role: "system", content: system }, ...messages],
+          messages: [{ role: "system", content: opts.handover ? `${system}\n\n${opts.handover}` : system }, ...messages],
         }),
       });
       if (!res.ok) {

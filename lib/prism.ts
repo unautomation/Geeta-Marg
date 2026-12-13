@@ -17,6 +17,8 @@ export type PrismReading = {
   intent: string;       // vent, advice, direct_answer, decision, info, chat
   engagement: Engagement;
   problem: string;      // the problem in at most 25 words, or ""
+  topicChanged: boolean; // the latest message starts a new subject, unrelated to the earlier one
+  trend: "better" | "same" | "worse"; // how the person's mood moved over their last 3 messages
   source: "model" | "rules";
 };
 
@@ -32,8 +34,11 @@ Return only a JSON object with exactly these keys:
            "clear" if we know who is involved, what happened and what the person wants (for example "we fought about trip planning, I am short on budget but she wants to travel")
 "intent": one of "vent", "advice", "direct_answer", "decision", "info", "chat"
 "engagement": "engaged" (full sentences, sharing), "short" (replies of one to four words), or "disengaging" (irritated with the app, bored, wants it to stop asking questions)
-"problem": the person's problem in at most 25 words using their words, or "" if unknown
-Judge clarity from the WHOLE conversation, not only the last message.
+"problem": the person's CURRENT problem in at most 25 words using their words, or "" if unknown
+"topic_changed": true if the person's LATEST message is about a different subject from the earlier conversation (then "problem" must describe only the new subject), otherwise false
+"trend": how the person's mood moved across their last 3 messages: "better", "same" or "worse"
+Read the person's last 3 messages most closely: emotion, intensity and engagement come from them.
+Judge clarity from the conversation about the CURRENT topic only.
 Use "frustrated_with_bot" when the person is annoyed with the app itself (for example "you ask too many questions", "why don't you tell me").`;
 
 // Hard signals that override the model. These are cheap, instant and never fail.
@@ -96,6 +101,8 @@ export async function readPrism(messages: ChatMessage[]): Promise<PrismReading> 
       intent: String(j.intent ?? "chat").slice(0, 30),
       engagement,
       problem: String(j.problem ?? "").slice(0, 200),
+      topicChanged: j.topic_changed === true || j.topic_changed === "true",
+      trend: ["better", "same", "worse"].includes(j.trend) ? j.trend : "same",
       source: "model",
     };
   } catch (err) {
@@ -109,6 +116,8 @@ export async function readPrism(messages: ChatMessage[]): Promise<PrismReading> 
       intent: ASKS_HELP.test(last) ? "advice" : "chat",
       engagement: wordCount(last) <= 4 ? "short" : "engaged",
       problem: "",
+      topicChanged: false,
+      trend: "same",
       source: "rules",
     };
   }

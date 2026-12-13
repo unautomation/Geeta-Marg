@@ -15,6 +15,7 @@ import { useShlokas } from "@/lib/useShlokas";
 import ShlokaBlock from "@/components/ShlokaBlock";
 
 const POS = "gm_full_pos";
+const AD_SECONDS = 15; // ad must play this long before the reader can continue
 const READ = "gm_full_read";
 
 function content(ref: string, lang: Lang) {
@@ -34,6 +35,7 @@ export default function FullGita() {
   const [showMap, setShowMap] = useState(false);
   const [swipes, setSwipes] = useState(0);
   const [adOpen, setAdOpen] = useState(false);
+  const [adLeft, setAdLeft] = useState(0);
   const [q, setQ] = useState("");
   const [qErr, setQErr] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -52,6 +54,11 @@ export default function FullGita() {
 
   const ref = ALL_REFS[i];
   useEffect(() => {
+    if (!adOpen || adLeft <= 0) return;
+    const t = setTimeout(() => setAdLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [adOpen, adLeft]);
+  useEffect(() => {
     try { localStorage.setItem(POS, String(i)); } catch { /* ignore */ }
     setRead((r) => {
       if (r.has(ref)) return r;
@@ -62,11 +69,12 @@ export default function FullGita() {
   }, [i, ref]);
 
   function move(to: number) {
+    if (adOpen) return; // no swiping or skipping while an ad is on screen
     const target = Math.min(ALL_REFS.length - 1, Math.max(0, to));
     if (target === i) return;
     const n = swipes + 1;
     setSwipes(n);
-    if (showsAds(plan) && n % 10 === 0) setAdOpen(true);
+    if (showsAds(plan) && n % 8 === 0) { setAdOpen(true); setAdLeft(AD_SECONDS); }
     setI(target);
   }
   const [ch, vs] = ref.split(".").map(Number);
@@ -79,6 +87,7 @@ export default function FullGita() {
 
   function jump(r: string) {
     const idx = ALL_REFS.indexOf(r);
+    if (adOpen && adLeft > 0) return false; // the ad cannot be skipped by jumping either
     if (idx >= 0) { setI(idx); setAdOpen(false); setQErr(false); return true; }
     setQErr(true); return false;
   }
@@ -119,7 +128,9 @@ export default function FullGita() {
           <div style={{ fontSize: 12, letterSpacing: 1, color: "#BBB" }}>{hi ? "विज्ञापन" : "ADVERTISEMENT"}</div>
           <div style={{ width: "100%", aspectRatio: "16/9", background: "#333", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", color: "#999", fontSize: 13 }}>{hi ? "वीडियो विज्ञापन" : "Video ad"}</div>
           <a href="/plan" style={{ color: "#E8C98A", fontSize: 13 }}>{hi ? "प्रीमियम लें, विज्ञापन हटाएँ (₹100/माह)" : "Go Premium to remove ads (₹100/month)"}</a>
-          <button style={s.btn} onClick={() => setAdOpen(false)}>{hi ? "जारी रखें →" : "Continue →"}</button>
+          <button style={{ ...s.btn, opacity: adLeft > 0 ? 0.5 : 1 }} disabled={adLeft > 0} onClick={() => setAdOpen(false)}>
+            {adLeft > 0 ? (hi ? `${adLeft} सेकंड में जारी रखें` : `Continue in ${adLeft}s`) : hi ? "जारी रखें →" : "Continue →"}
+          </button>
         </article>
       ) : (
         <article

@@ -18,7 +18,13 @@ export type LimitCheck = {
   resetsAt: string | null; // when the oldest message in the window expires
 };
 
+// Launch offer: unlimited free chat for everyone until this date (change FREE_UNLIMITED_UNTIL in Vercel).
+const FREE_UNLIMITED_UNTIL = process.env.FREE_UNLIMITED_UNTIL ?? "2027-02-01";
+
 export async function checkLimit(userId: string, plan: string): Promise<LimitCheck> {
+  if (Date.now() < Date.parse(FREE_UNLIMITED_UNTIL + "T00:00:00+05:30")) {
+    return { allowed: true, limit: null, remaining: null, resetsAt: null };
+  }
   const limit = plan in PLAN_LIMITS ? PLAN_LIMITS[plan] : PLAN_LIMITS.free;
   if (limit === null) {
     return { allowed: true, limit: null, remaining: null, resetsAt: null };

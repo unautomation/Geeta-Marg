@@ -97,6 +97,7 @@ export async function POST(req: Request) {
   let replyVerses = retrieveVerses(lastText, 3);
   const allUserText = messages.filter((m) => m.role === "user").map((m) => m.content).join(" ");
   let panelVerses = retrieveVerses(allUserText, 5);
+  const panelText = () => (prism.topicChanged ? lastText : allUserText);
 
   // 7. Mind Prism + memory + learned rules, in parallel (none of them can break the chat).
   const admin = createAdminClient();
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
   // let the model choose fitting verses from our bank. Small talk still gets none.
   const sharedProblem = prism.intent !== "chat" && (prism.clarity !== "vague" || !!prism.problem?.trim());
   if (!panelVerses.length && (sharedProblem || userTurn >= 3)) {
-    const picked = await pickVerses(allUserText, 5);
+    const picked = await pickVerses(panelText(), 5);
     panelVerses = picked;
     if (!replyVerses.length) replyVerses = picked.slice(0, 3);
   } else if (!replyVerses.length && panelVerses.length && sharedProblem) {
@@ -159,7 +160,19 @@ export async function POST(req: Request) {
     : Promise.resolve();
   try {
     // Latest message is restated at the end so the model answers it, not an older topic.
-    reply = await generateReply(system + `\n\nTHE PERSON'S LATEST MESSAGE (answer this): "${lastText.slice(0, 600)}"`, messages, { maxTokens: mode === "clarify" ? 300 : 1200 });
+    // Topic changed: only the new topic goes to the model, so it cannot drag the old one back in.
+    const sendMessages = prism.topicChanged ? messages.slice(-1) : messages;
+    // Handover note, used only if we must switch to a backup model mid-chat.
+    const lastGuide = [...messages].reverse().find((m) => m.role === "assistant")?.content ?? "";
+    const handover = `HANDOVER NOTE (you are continuing an ongoing conversation started by another model; carry on seamlessly, do not mention any switch): ` +
+      `Person's current problem: ${prism.problem || "not yet clear"}. Mood: ${prism.emotion} (${prism.intensity}/5, ${prism.trend}). ` +
+      `Your last reply to them began: "${lastGuide.slice(0, 300)}".`;
+    reply = await generateReply(
+      system + (prism.topicChanged ? "\n\nTOPIC CHANGE: the person has moved to a new subject. Treat this as a fresh question; do not refer to the earlier topic unless they do." : "") +
+        `\n\nTHE PERSON'S LATEST MESSAGE (answer this): "${lastText.slice(0, 600)}"`,
+      sendMessages,
+      { maxTokens: mode === "clarify" ? 300 : 1200, handover },
+    );
   } catch (err) {
     await memoryJob;
     const status = err instanceof ProviderError ? err.status : 500;

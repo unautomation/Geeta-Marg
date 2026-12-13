@@ -1,4 +1,7 @@
 {
   "regions": ["icn1"],
-  "crons": [{ "path": "/api/cron/daily-review", "schedule": "30 17 * * *" }]
+  "crons": [
+    { "path": "/api/cron/daily-review", "schedule": "30 17 * * *" },
+    { "path": "/api/cron/models", "schedule": "30 0 * * *" }
+  ]
 }
