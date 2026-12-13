@@ -1,7 +1,7 @@
 "use client";
 // Tools under each guide reply: Listen (built-in voices, free) and Share (a branded image card
 // for WhatsApp/Instagram, plus a plain-text fallback).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const SITE = "geeta-marg.vercel.app";
 
@@ -94,28 +94,68 @@ export default function ReplyTools({ text, guideName, chatId, lang }: { text: st
 
   useEffect(() => {
     setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.getVoices(); // loads the voice list early
     return () => {
       if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     };
   }, []);
 
-  function listen() {
+  const [preparing, setPreparing] = useState(false);
+  const [script, setScript] = useState<{ script: string; lang: string } | null>(null);
+  const stopRef = useRef(false);
+
+  // Prefer the most natural voice the phone has for that language (Google / neural voices sound far less robotic).
+  function pickVoice(lang: string): SpeechSynthesisVoice | undefined {
+    const all = window.speechSynthesis.getVoices();
+    const same = all.filter((v) => v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
+    const near = same.length ? same : all.filter((v) => v.lang.toLowerCase().startsWith(lang.slice(0, 2)));
+    return near.find((v) => /natural|neural|online|google/i.test(v.name)) ?? near[0];
+  }
+
+  // Speak sentence by sentence: short natural pauses between sentences instead of one flat monotone block.
+  function speakScript(s: { script: string; lang: string }) {
     const synth = window.speechSynthesis;
-    if (speaking) {
+    const parts = s.script.match(/[^.!?।]+[.!?।]*/g)?.map((p) => p.trim()).filter(Boolean) ?? [s.script];
+    const voice = pickVoice(s.lang);
+    stopRef.current = false;
+    synth.cancel();
+    parts.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p);
+      u.lang = s.lang;
+      if (voice) u.voice = voice;
+      u.rate = s.lang === "hi-IN" ? 0.92 : 0.96;
+      u.pitch = 1;
+      if (i === parts.length - 1) u.onend = () => setSpeaking(false);
+      u.onerror = () => setSpeaking(false);
+      synth.speak(u);
+    });
+    setSpeaking(true);
+  }
+
+  async function listen() {
+    const synth = window.speechSynthesis;
+    if (speaking || preparing) {
+      stopRef.current = true;
       synth.cancel();
       setSpeaking(false);
+      setPreparing(false);
       return;
     }
-    const u = new SpeechSynthesisUtterance(stripMarkdown(text));
-    u.lang = isDevanagari(text) ? "hi-IN" : "en-IN";
-    const voice = synth.getVoices().find((v) => v.lang === u.lang) ?? synth.getVoices().find((v) => v.lang.startsWith(u.lang.slice(0, 2)));
-    if (voice) u.voice = voice;
-    u.rate = 0.95;
-    u.onend = () => setSpeaking(false);
-    u.onerror = () => setSpeaking(false);
-    synth.cancel();
-    synth.speak(u);
-    setSpeaking(true);
+    // Unlock speech inside the tap itself; mobile browsers block speech that starts later without a tap.
+    synth.speak(new SpeechSynthesisUtterance(""));
+    if (script) return speakScript(script);
+    setPreparing(true);
+    let s: { script: string; lang: string } | null = null;
+    try {
+      const res = await fetch("/api/voice-script", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      if (res.ok) s = await res.json();
+    } catch {}
+    setPreparing(false);
+    if (stopRef.current) return;
+    // Fallback: read the reply as it is.
+    if (!s?.script) s = { script: stripMarkdown(text), lang: isDevanagari(text) ? "hi-IN" : "en-IN" };
+    setScript(s);
+    speakScript(s);
   }
 
   function share() {
@@ -158,7 +198,7 @@ export default function ReplyTools({ text, guideName, chatId, lang }: { text: st
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {canSpeak && (
           <button type="button" style={btn} onClick={listen}>
-            {speaking ? "■ Stop" : "🔊 Listen"}
+            {preparing ? "… " + (hi ? "तैयार हो रहा है" : "Preparing") : speaking ? "■ Stop" : "🔊 Listen"}
           </button>
         )}
         <button type="button" style={btn} onClick={share}>

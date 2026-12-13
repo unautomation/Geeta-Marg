@@ -5,7 +5,7 @@
 
 import { encryptText, decryptText } from "@/lib/crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { generateReply, type ChatMessage } from "@/lib/provider";
+import { generateReply, parseJsonReply, type ChatMessage } from "@/lib/provider";
 import type { PrismReading } from "@/lib/prism";
 
 export type UserMemory = { enabled: boolean; summary: string; style: string };
@@ -58,7 +58,7 @@ export async function refreshMemory(
       ],
       { model: MEMORY_MODEL, maxTokens: 300, json: true }
     );
-    const j = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim());
+    const j = parseJsonReply<Record<string, any>>(raw);
     await admin.from("user_memory").upsert({
       user_id: userId,
       enabled: true,

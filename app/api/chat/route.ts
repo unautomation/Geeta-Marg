@@ -141,7 +141,8 @@ export async function POST(req: Request) {
     memoryBlock(memory),
     insightsBlock(insights),
     modeInstruction(mode, prism),
-    languageInstruction(detectLanguage(lastText)),
+    // Short replies ("ok", "haan", "first one") carry no language signal: use the whole conversation then.
+    languageInstruction(detectLanguage(lastText.trim().split(/\s+/).length < 5 ? allUserText : lastText)),
     // Gita moment: an explicit "as per the Gita" framing every third guiding reply, or whenever the person asks about the Gita.
     mode !== "clarify" && mode !== "listen" && replyVerses.length && (userTurn % 3 === 2 || /gita|geeta|गीता|krishna|कृष्ण|shlok|श्लोक/i.test(lastText))
       ? "GITA MOMENT: in this reply, state explicitly what the Gita says about this situation and how it says to act, citing the chapter and verse from the list below."

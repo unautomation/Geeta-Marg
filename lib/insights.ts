@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { SIGN_TONE, SIGNS_EN } from "@/lib/astro";
 import { NUMBER_TONE } from "@/lib/numerology";
 import { big5Tone, type Big5 } from "@/lib/big5";
-import { generateReply, type ChatMessage } from "@/lib/provider";
+import { generateReply, parseJsonReply, type ChatMessage } from "@/lib/provider";
 import type { PrismReading } from "@/lib/prism";
 
 export type InsightRow = {
@@ -45,8 +45,8 @@ export async function predictReaction(messages: ChatMessage[], reply: string): P
   try {
     const convo = [...messages.slice(-6), { role: "assistant" as const, content: reply }]
       .map((m) => `${m.role === "user" ? "PERSON" : "APP"}: ${m.content.slice(0, 600)}`).join("\n");
-    const out = await generateReply(PREDICT, [{ role: "user", content: convo }], { model: "llama-3.1-8b-instant", maxTokens: 60, json: true });
-    const j = JSON.parse(out);
+    const out = await generateReply(PREDICT, [{ role: "user", content: convo }], { model: "llama-3.1-8b-instant", maxTokens: 150, json: true });
+    const j = parseJsonReply<Record<string, any>>(out);
     return { intent: String(j.intent ?? ""), engagement: String(j.engagement ?? "") };
   } catch {
     return null;

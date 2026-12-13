@@ -4,7 +4,7 @@
 // Every reading is logged to Supabase (prism_readings) so the weekly review can learn
 // which patterns lead to boredom, anger or a good outcome.
 
-import { generateReply, type ChatMessage } from "@/lib/provider";
+import { generateReply, parseJsonReply, type ChatMessage } from "@/lib/provider";
 
 export type Clarity = "vague" | "partial" | "clear";
 export type Engagement = "engaged" | "short" | "disengaging";
@@ -52,6 +52,28 @@ const offeredChoice = (s: string) => OFFERED_CHOICE_WORDS.test(s) || OFFERED_CHO
 
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
+// Backup mood reading from keywords (English, Hinglish, Hindi), used only when the model call fails,
+// so the log never claims "calm" for someone who just said they are angry.
+const EMOTION_WORDS: [string, RegExp][] = [
+  ["frustrated_with_bot", WANTS_ANSWER],
+  ["angry", /(angry|anger|furious|irritat|annoy|fed up|gussa|naraz|chidh|गुस्सा|नाराज़|नाराज|चिढ़)/i],
+  ["anxious", /(anxious|anxiety|worried|worry|stress|tension|nervous|scared|afraid|darr?|chinta|ghabra|परेशान|चिंता|डर|घबरा|pareshan)/i],
+  ["sad", /(sad|depressed|cry|crying|lonely|alone|hopeless|dukhi|udaas|rona|akela|दुखी|उदास|रोना|अकेला)/i],
+  ["hurt", /(hurt|betray|insult|ignored|doesn'?t (love|listen|care)|bura laga|dhokha|ठेस|धोखा|बुरा लगा)/i],
+  ["confused", /(confused|don'?t know what|not sure|samajh nahi|samajh nahin|confusion|उलझन|समझ नहीं)/i],
+  ["hopeful", /(hope|excited|better now|looking forward|umeed|उम्मीद)/i],
+];
+
+function ruleEmotion(text: string): { emotion: string; intensity: number } {
+  for (const [emotion, re] of EMOTION_WORDS) {
+    if (re.test(text)) {
+      const strong = /(very|so|too|really|extremely|bahut|bohot|बहुत|!{2,})/i.test(text);
+      return { emotion, intensity: strong ? 4 : 3 };
+    }
+  }
+  return { emotion: "calm", intensity: 2 };
+}
+
 // Ask the small model for a reading. If it fails, fall back to rules only, so chat never breaks.
 export async function readPrism(messages: ChatMessage[]): Promise<PrismReading> {
   const transcript = messages
@@ -62,9 +84,9 @@ export async function readPrism(messages: ChatMessage[]): Promise<PrismReading> 
     const raw = await generateReply(
       PRISM_PROMPT,
       [{ role: "user", content: `Conversation:\n${transcript}\n\nReturn the JSON for the PERSON's current state.` }],
-      { model: PRISM_MODEL, maxTokens: 200, json: true }
+      { model: PRISM_MODEL, maxTokens: 300, json: true }
     );
-    const j = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim());
+    const j = parseJsonReply<Record<string, any>>(raw);
     const clarity: Clarity = ["vague", "partial", "clear"].includes(j.clarity) ? j.clarity : "partial";
     const engagement: Engagement = ["engaged", "short", "disengaging"].includes(j.engagement) ? j.engagement : "engaged";
     return {
@@ -79,9 +101,10 @@ export async function readPrism(messages: ChatMessage[]): Promise<PrismReading> 
   } catch (err) {
     console.error("Mind Prism fell back to rules:", String(err).slice(0, 200));
     const last = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    const mood = ruleEmotion(last);
     return {
-      emotion: "calm",
-      intensity: 2,
+      emotion: mood.emotion,
+      intensity: mood.intensity,
       clarity: wordCount(last) >= 20 ? "clear" : "partial",
       intent: ASKS_HELP.test(last) ? "advice" : "chat",
       engagement: wordCount(last) <= 4 ? "short" : "engaged",
@@ -134,14 +157,14 @@ CURRENT MODE: CLARIFY. The problem is still too vague to advise well. Acknowledg
       return `${state}
 CURRENT MODE: ADVISE. You understand enough. Answer their latest message in a SHORT, warm, human reply of 90 to 150 words, written as 2 or 3 short paragraphs of natural speech (no bullet points, no numbered list).
 Cover, in flowing sentences: your honest read of what is going on; what to do next (when and how), woven into the talk; if a conversation is involved, one line they can say, in quotes; and one Gita teaching in your own words, tied to their situation.
-You may end with one short optional offer, for example: "Want the exact words for the whole talk?"
+You may end with one short optional offer (for example, offering the exact words for the whole talk), written in the SAME language as the rest of the reply.
 No headings, no bold. If the person's notes say they like detailed answers, you may go up to 220 words.`;
     case "direct":
       return `${state}
 CURRENT MODE: DIRECT. The person wants an answer, not questions. If they seem annoyed, acknowledge it in a few words (for example "Fair enough, here it is."). Then give the complete answer at once, in under 150 words. If they asked for one option or one line, give exactly one, fully worked out. Do NOT ask any question in this reply.`;
     case "follow":
       return `${state}
-CURRENT MODE: FOLLOW. The person has chosen. Do not ask how they will do it. Give the how-to for their choice: when to do it, how to start, the exact words to say, and what to do if it goes badly. 100 to 180 words in natural paragraphs; use at most three short numbered steps only if the order really matters. No headings. End with an encouraging line, not a question.`;
+CURRENT MODE: FOLLOW. The person has chosen. Do not ask how they will do it. Give the how-to for their choice: when to do it, how to start, the exact words to say, and what to do if it goes badly. 100 to 180 words in natural, flowing paragraphs, the way a friend explains it while talking: no bullet points, no numbered steps, no headings. End with an encouraging line, not a question.`;
     case "listen":
       return `${state}
 CURRENT MODE: LISTEN. The person asked not to be advised. Reflect what they said in their words, validate it, and gently invite them to share more. No options, no advice. 2 to 4 sentences.`;

@@ -145,17 +145,30 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
 
   let last: ProviderError | null = null;
   for (const model of chain) {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        max_tokens: opts.maxTokens ?? 1200,
-        temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
-        ...(opts.json ? { response_format: { type: "json_object" } } : {}),
-        messages: [{ role: "system", content: system }, ...messages],
-      }),
-    });
+    // Reasoning models (gpt-oss) spend part of max_tokens on hidden thinking. With the small budgets the
+    // helper calls use (60-300 tokens) that left NO room for the answer, so Mind Prism, memory and verse
+    // picking silently failed. Keep thinking short and add headroom so the visible answer always fits.
+    const reasoning = /gpt-oss/i.test(model);
+    const call = async (json: boolean) =>
+      fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          max_tokens: (opts.maxTokens ?? 1200) + (reasoning ? 1500 : 0),
+          temperature: opts.temperature ?? (opts.json ? 0 : 0.45),
+          ...(reasoning ? { reasoning_effort: "low" } : {}),
+          ...(json ? { response_format: { type: "json_object" } } : {}),
+          messages: [{ role: "system", content: system }, ...messages],
+        }),
+      });
+    let res = await call(!!opts.json);
+    // JSON mode rejected (400 json_validate_failed or unsupported): retry the same model once without it;
+    // the callers extract the JSON object from plain text themselves.
+    if (!res.ok && res.status === 400 && opts.json) {
+      console.warn(`Groq JSON mode failed on ${model}, retrying as plain text:`, (await res.text()).slice(0, 200));
+      res = await call(false);
+    }
     if (res.ok) {
       const data = await res.json();
       const text = (data.choices?.[0]?.message?.content ?? "").trim();
@@ -168,8 +181,10 @@ async function callGroq(system: string, messages: ChatMessage[], opts: CallOptio
     }
     last = new ProviderError(res.status, await res.text());
     if (res.status === 404) { DEAD_MODELS.add(model); console.warn(`Groq model not available, skipping from now on: ${model}`); }
-    // Try the next model only for limit / availability problems. A bad key (401) will not improve.
-    if (![404, 413, 429, 498, 500, 502, 503].includes(res.status)) break;
+    // Try the next model for limit / availability problems, and for helper calls on any non-auth error
+    // (a helper must never stop at the first model). A bad key (401/403) will not improve.
+    if ([401, 403].includes(res.status)) break;
+    if (!opts.model && ![404, 413, 429, 498, 500, 502, 503].includes(res.status)) break;
   }
   throw last ?? new ProviderError(500, "Groq call failed");
 }
@@ -228,4 +243,16 @@ async function callBackups(system: string, messages: ChatMessage[], opts: CallOp
     }
   }
   throw last;
+}
+
+// Pulls the JSON object out of a model answer, even when it is wrapped in ```json fences or a sentence.
+export function parseJsonReply<T = Record<string, unknown>>(raw: string): T {
+  const s = raw.replace(/```(json)?/gi, "").trim();
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    const a = s.indexOf("{"), b = s.lastIndexOf("}");
+    if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1)) as T;
+    throw new Error(`No JSON in reply: ${s.slice(0, 120)}`);
+  }
 }

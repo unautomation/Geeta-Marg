@@ -19,12 +19,22 @@ export function detectLanguage(text: string): ReplyLanguage {
   return hits >= 2 || hits / words.length >= 0.2 ? "hinglish" : "english";
 }
 
+// How a real Indian speaks, not a translated English bot. Shared by Hindi and Hinglish.
+const NATURAL_HINDI = `SPEAK LIKE A REAL PERSON FROM INDIA, NOT A TRANSLATED ENGLISH BOT:
+- Think directly in Hindi. Never write an English sentence and translate it word by word.
+- Use everyday bolchaal Hindi, the way a caring elder talks at home or on a phone call. Avoid bookish or Sanskrit-heavy words: say "asar", "pareshani", "dimaag", "mann", "himmat", "kaam" instead of "prabhavit", "suvidha", "sthiti", "manodasha", "samasya ka samadhan".
+- Mix in the English words Indians normally use (boss, office, tension, plan, meeting, phone, message, sorry), exactly as people say them.
+- Use natural spoken particles where they fit: "dekhiye", "achha", "toh", "na", "bas", "zara", "thoda". Short sentences. Warm, direct, a little informal, always respectful ("aap").
+- Never copy English idioms or English sentence order, and never start with a literal translation of "I hear you" or "It sounds like".
+- BAD (robotic, translated): "Aapke boss ki lagatar pareshani se aapki kaam ki suvidha aur man ki shanti dono hi prabhavit ho rahi hain."
+- GOOD (natural): "Achha, matlab boss har chhoti baat mein dakhal dete hain, aur isse aapka mann kaam mein lag hi nahi pa raha. Ye sach mein thaka dene wali cheez hai."`;
+
 export function languageInstruction(lang: ReplyLanguage): string {
   switch (lang) {
     case "hindi":
-      return "LANGUAGE: The person writes in Hindi (Devanagari). Write your ENTIRE reply in Hindi, in Devanagari script, from the first word to the last. Do not switch to English for any paragraph, step or teaching.";
+      return `LANGUAGE: The person writes in Hindi (Devanagari). Write your ENTIRE reply in Hindi, in Devanagari script, from the first word to the last, including any closing offer or quoted line. Common English words Indians use (बॉस, ऑफिस, टेंशन, प्लान) may stay, written in Devanagari.\n${NATURAL_HINDI}\n(The examples above are in Roman letters only for illustration; you write in Devanagari.)`;
     case "hinglish":
-      return "LANGUAGE: The person writes in Hinglish (Hindi in English letters). Write your ENTIRE reply in Hinglish, in Roman script, like a WhatsApp message from a wise friend, for example: \"Aapki baat samajh aati hai. Pehle ek kaam kijiye...\". Every paragraph, step, quote and the Gita teaching must be in Hinglish. Do not switch to plain English and do not use Devanagari.";
+      return `LANGUAGE: The person writes in Hinglish (Hindi in English letters). Write your ENTIRE reply in Hinglish, in Roman script, like a WhatsApp message from a wise elder friend. Every sentence, including the closing offer, any quoted line and the Gita teaching, must be in Hinglish. Never end with a plain-English line, and do not use Devanagari.\n${NATURAL_HINDI}`;
     default:
       return "LANGUAGE: The person writes in English. Write your entire reply in English.";
   }

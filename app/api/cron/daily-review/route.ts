@@ -4,7 +4,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { decryptText } from "@/lib/crypto";
-import { generateReply } from "@/lib/provider";
+import { generateReply, parseJsonReply } from "@/lib/provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,7 +71,7 @@ export async function GET(req: Request) {
     const transcript = [...byChat.values()].slice(0, 30).map((c, i) => `--- Chat ${i + 1} ---\n${c.slice(-16).join("\n")}`).join("\n\n").slice(0, 24000);
     try {
       const out = await generateReply(REVIEW, [{ role: "user", content: transcript }], { maxTokens: 1500, json: true, temperature: 0.2 });
-      findings = JSON.parse(out);
+      findings = parseJsonReply(out);
     } catch (e) {
       findings = { error: `Review model failed: ${String(e).slice(0, 200)}` };
     }
