@@ -77,6 +77,8 @@ export async function GET(req: Request) {
     }
   }
 
+  // Keep our own error log to 14 days.
+  await admin.from("app_errors").delete().lt("created_at", new Date(Date.now() - 14 * 86400000).toISOString());
   await admin.from("daily_reviews").upsert({ review_date: reviewDate, chats: byChat.size, user_messages: userMessages, stats, findings }, { onConflict: "review_date" });
 
   const rules = ((findings as { proposed_rules?: string[] })?.proposed_rules ?? []).slice(0, 3);
