@@ -3,7 +3,7 @@
 // for WhatsApp/Instagram, plus a plain-text fallback).
 import { useEffect, useRef, useState } from "react";
 
-const SITE = "geeta-marg.vercel.app";
+const SITE = "geetamarg.com";
 
 function isDevanagari(s: string) {
   return /[ऀ-ॿ]/.test(s);

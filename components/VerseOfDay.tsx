@@ -7,7 +7,7 @@ import { VERSE_HI } from "@/lib/verse_hi";
 import { DICT, type Lang } from "@/lib/i18n";
 import { useShlokas } from "@/lib/useShlokas";
 
-const SITE = "geeta-marg.vercel.app";
+const SITE = "geetamarg.com";
 type Vod = VerseCard & { date: string };
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
