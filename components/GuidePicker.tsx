@@ -49,7 +49,7 @@ export default function GuidePicker({ lang, defaultId, onPick, onDefault }: {
 }
 
 export function hiName(id: GuideId): string {
-  return ({ rishi: "ऋषि", devi: "देवी", "counsellor-male": "काउंसलर अर्जुन", "counsellor-female": "काउंसलर एमिली" } as Record<GuideId, string>)[id];
+  return ({ rishi: "ऋषि", devi: "देवी", "counsellor-male": "अर्जुन", "counsellor-female": "मीरा" } as Record<GuideId, string>)[id];
 }
 
 const s: Record<string, CSSProperties> = {
