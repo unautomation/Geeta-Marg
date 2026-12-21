@@ -1,5 +1,6 @@
 // Geeta Marg: one place that talks to the AI model.
 // Choose the provider in .env.local with LLM_PROVIDER = ollama | groq | openai | anthropic
+import { redact, cleanKey } from "./redact";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -19,7 +20,7 @@ export class ProviderError extends Error {
   constructor(status: number, detail: string) {
     super(`Provider error ${status}`);
     this.status = status;
-    this.detail = detail;
+    this.detail = redact(detail); // provider replies can echo the request, so never keep secrets here
   }
 }
 
@@ -234,13 +235,13 @@ function backups(): Backup[] {
     {
       name: "cerebras",
       url: "https://api.cerebras.ai/v1/chat/completions",
-      key: process.env.CEREBRAS_API_KEY,
+      key: cleanKey("CEREBRAS_API_KEY"),
       model: process.env.CEREBRAS_MODEL ?? "gpt-oss-120b",
     },
     {
       name: "cloudflare",
       url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? ""}/ai/v1/chat/completions`,
-      key: process.env.CLOUDFLARE_ACCOUNT_ID ? process.env.CLOUDFLARE_API_TOKEN : undefined,
+      key: process.env.CLOUDFLARE_ACCOUNT_ID ? cleanKey("CLOUDFLARE_API_TOKEN") : undefined,
       model: process.env.CLOUDFLARE_MODEL ?? "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     },
   ];
