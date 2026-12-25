@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.geetamarg.app",
+        "sha256_cert_fingerprints": ["CF:AD:2F:B2:17:F4:4D:72:EE:8E:DD:25:19:DB:9A:B5:8E:C3:F1:18:41:AE:6B:E0:AA:71:46:B9:68:FE:8E:AA"]
+      }
+    }]
