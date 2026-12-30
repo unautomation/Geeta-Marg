@@ -45,7 +45,7 @@ export async function predictReaction(messages: ChatMessage[], reply: string): P
   try {
     const convo = [...messages.slice(-6), { role: "assistant" as const, content: reply }]
       .map((m) => `${m.role === "user" ? "PERSON" : "APP"}: ${m.content.slice(0, 600)}`).join("\n");
-    const out = await generateReply(PREDICT, [{ role: "user", content: convo }], { model: "llama-3.1-8b-instant", maxTokens: 150, json: true });
+    const out = await generateReply(PREDICT, [{ role: "user", content: convo }], { model: "openai/gpt-oss-20b", maxTokens: 150, json: true });
     const j = parseJsonReply<Record<string, any>>(out);
     return { intent: String(j.intent ?? ""), engagement: String(j.engagement ?? "") };
   } catch {

@@ -124,7 +124,7 @@ async function callAnthropic(system: string, messages: ChatMessage[], opts: Call
 // Free-tier limits are per model, so when one model hits its limit (HTTP 429) or is unavailable,
 // we fall back to the next model in the chain. Same account, same key; only the model changes.
 // Override the chain in Vercel with GROQ_FALLBACK_MODELS (comma separated).
-const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+const DEFAULT_FALLBACKS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
 // Models Groq reported as not found (retired) on this server instance; skipped until the next deploy.
 const DEAD_MODELS = new Set<string>();
@@ -165,10 +165,10 @@ function groqChain(primary: string, available: string[] = []): string[] {
 async function callGroq(system: string, messages: ChatMessage[], opts: CallOptions): Promise<string> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new ProviderError(500, "Missing GROQ_API_KEY in .env.local.");
-  const primary = opts.model ?? process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  const primary = opts.model ?? process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
   // Helper calls (Mind Prism, memory, verse picking, predictions) ask for a small model first, then fall back
   // to the main chat model, so a retired helper model can never silently switch those features off.
-  const mainModel = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+  const mainModel = process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
   const available = await registryModels();
   const now = Date.now();
   const chain = (opts.model

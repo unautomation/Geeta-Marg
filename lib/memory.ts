@@ -10,7 +10,7 @@ import type { PrismReading } from "@/lib/prism";
 
 export type UserMemory = { enabled: boolean; summary: string; style: string };
 
-const MEMORY_MODEL = process.env.PRISM_MODEL ?? "llama-3.1-8b-instant";
+const MEMORY_MODEL = process.env.PRISM_MODEL ?? "openai/gpt-oss-20b";
 
 const MEMORY_PROMPT = `You keep short private notes for a guidance app about one person, so the app can help them better next time.
 You receive the existing notes and the latest conversation. Return only a JSON object with two keys:

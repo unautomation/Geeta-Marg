@@ -171,7 +171,7 @@ export async function POST(req: Request) {
       system + (prism.topicChanged ? "\n\nTOPIC CHANGE: the person has moved to a new subject. Treat this as a fresh question; do not refer to the earlier topic unless they do." : "") +
         `\n\nTHE PERSON'S LATEST MESSAGE (answer this): "${lastText.slice(0, 600)}"`,
       sendMessages,
-      { maxTokens: mode === "clarify" ? 300 : 1200, handover },
+      { maxTokens: mode === "clarify" ? 600 : 1400, handover },
     );
   } catch (err) {
     await memoryJob;

@@ -23,7 +23,7 @@ export type PrismReading = {
 };
 
 // Small fast model for the reading. Override with PRISM_MODEL in Vercel if Groq renames it.
-const PRISM_MODEL = process.env.PRISM_MODEL ?? "llama-3.1-8b-instant";
+const PRISM_MODEL = process.env.PRISM_MODEL ?? "openai/gpt-oss-20b";
 
 const PRISM_PROMPT = `You analyse a conversation between a person and a guidance app. You do not reply to the person.
 Return only a JSON object with exactly these keys:

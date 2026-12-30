@@ -16,7 +16,7 @@ export async function pickVerses(text: string, n = 3): Promise<Verse[]> {
   if (t.length < 12) return [];
   try {
     const out = await generateReply(SYSTEM.replace("N verses", `${n} verses`), [{ role: "user", content: t.slice(-1500) }], {
-      model: "llama-3.1-8b-instant", maxTokens: 150, json: true,
+      model: "openai/gpt-oss-20b", maxTokens: 150, json: true,
     });
     const refs: string[] = (parseJsonReply<{ refs?: unknown[] }>(out).refs ?? []).map(String);
     return refs.map((r) => VERSE_BANK.find((v) => v.ref === r)).filter((v): v is Verse => !!v).slice(0, n);
