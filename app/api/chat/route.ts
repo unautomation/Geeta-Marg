@@ -11,6 +11,7 @@ import { readPrism, decideMode, modeInstruction, countQuestions } from "@/lib/pr
 import { getMemory, refreshMemory, shouldRefresh, memoryBlock } from "@/lib/memory";
 import { getActiveRules, rulesBlock, logPrism } from "@/lib/learning";
 import { detectLanguage, languageInstruction } from "@/lib/language";
+import { endNaturally } from "@/lib/tidy";
 import { encryptText } from "@/lib/crypto";
 import { getInsights, insightsBlock, predictReaction, resolvePrediction, logPrediction } from "@/lib/insights";
 
@@ -173,6 +174,7 @@ export async function POST(req: Request) {
       sendMessages,
       { maxTokens: mode === "clarify" ? 600 : 1400, handover },
     );
+    reply = endNaturally(reply, mode);
   } catch (err) {
     await memoryJob;
     const status = err instanceof ProviderError ? err.status : 500;

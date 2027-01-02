@@ -127,14 +127,14 @@ export default function VerseOfDay({ onOpen, lang = "en" }: { onOpen?: (v: Verse
 
   if (!v || !v.layman) return null;
   return (
-    <div style={{ background: "linear-gradient(135deg,#0F4C4A,#06302F)", color: "#fff", borderRadius: 16, padding: "16px 18px", margin: "0 0 14px" }}>
+    <div style={{ background: "linear-gradient(135deg,#0F4C4A,#06302F)", color: "#fff", borderRadius: 16, padding: "16px 18px", margin: 0 }}>
       <div style={{ fontSize: 12, letterSpacing: 1, color: "#E8C98A", fontWeight: 700 }}>{t.vod} · {lang === "hi" ? "गीता" : "GITA"} {v.ref}</div>
       {shlokas?.[v.ref] && (
-        <div style={{ color: "#F6E7C8", fontSize: 15, lineHeight: 1.6, marginTop: 10, fontFamily: '"Noto Serif Devanagari", serif' }}>
+        <div style={{ color: "#F6E7C8", fontSize: 17.5, lineHeight: 1.65, marginTop: 10, fontFamily: '"Tiro Devanagari Hindi", "Noto Serif Devanagari", serif' }}>
           {shlokas[v.ref].dev.map((l, i) => <div key={i}>{l}</div>)}
         </div>
       )}
-      <button type="button" onClick={() => onOpen?.(v)} style={{ background: "none", border: "none", color: "#fff", textAlign: "left", padding: 0, margin: "12px 0 14px", fontSize: 17, lineHeight: 1.5, fontFamily: "Georgia, serif", cursor: "pointer" }}>
+      <button type="button" onClick={() => onOpen?.(v)} style={{ background: "none", border: "none", color: "#fff", textAlign: "left", padding: 0, margin: "12px 0 14px", fontSize: 17, lineHeight: 1.5, fontFamily: '"Marcellus", "Tiro Devanagari Hindi", Georgia, serif', cursor: "pointer" }}>
         {lang === "hi" ? VERSE_HI[v.ref] ?? v.layman : v.layman}
       </button>
       <button type="button" onClick={share} disabled={busy} style={{ background: "#E8C98A", color: "#06302F", border: "none", borderRadius: 999, padding: "7px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>

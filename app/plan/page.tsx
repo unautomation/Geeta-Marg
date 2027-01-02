@@ -84,6 +84,7 @@ export default function PlanPage() {
           </section>
         );
       })}
+      <p style={{ ...s.card, margin: 0, borderColor: "#F2A33A", lineHeight: 1.6 }}><span><b>{L ? "कोई छुपा शुल्क नहीं।" : "No surprise charges."}</b> {L ? "कोई ऐसा ट्रायल नहीं जो अपने-आप भुगतान में बदल जाए। आप ख़ुद योजना चुनेंगे, तभी भुगतान होगा।" : "No trial that quietly turns into a payment. You pay only when you choose a plan yourself."}</span></p>
     </main>
   );
 }

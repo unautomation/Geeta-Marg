@@ -43,10 +43,10 @@ export default function SiteHeader({ active, compact = false, lang = "en" }: { a
 }
 
 const s: Record<string, CSSProperties> = {
-  header: { background: "#2F6F73", color: "#FFF8EE", borderRadius: 14, padding: "10px 10px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 },
+  header: { background: "#0F5357", color: "#FFF8EE", borderRadius: 14, padding: "10px 10px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 },
   logoBox: { display: "block", width: "100%", background: "#FFF8EE", borderRadius: 12, padding: "6px 12px", boxSizing: "border-box" },
   sub: { margin: 0, color: "#CFE6E4", fontSize: 12.5 },
   nav: { display: "flex", gap: 6, width: "100%", overflowX: "auto", flexWrap: "nowrap", scrollbarWidth: "none", padding: "2px 2px 4px", justifyContent: "flex-start", fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", WebkitOverflowScrolling: "touch" },
   tab: { flex: "0 0 auto", whiteSpace: "nowrap", color: "#FFF8EE", textDecoration: "none", fontSize: 13, padding: "7px 12px", borderRadius: 999, background: "rgba(255,248,238,0.12)", fontWeight: 600, border: "1px solid rgba(255,248,238,0.18)" },
-  tabActive: { background: "#FFF8EE", color: "#2F6F73", borderColor: "#FFF8EE" },
+  tabActive: { background: "#FFF8EE", color: "#0F5357", borderColor: "#FFF8EE" },
 };

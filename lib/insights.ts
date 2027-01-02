@@ -32,7 +32,7 @@ export function insightsBlock(i: InsightRow | null): string {
   if (i.psychic_number && NUMBER_TONE[i.psychic_number]) hints.push(`(soft hint) ${NUMBER_TONE[i.psychic_number]}`);
   if (!hints.length) return "";
   return [
-    "PERSONALISATION (the person opted in). Use these ONLY to choose tone, pacing and the kind of steps you give:",
+    "PERSONALISATION (the person opted in). Let these visibly shape this reply: how you open, how long it is, which example you pick, and the kind of step you give:",
     ...hints.map((h) => `- ${h}`),
     "Never mention astrology, numerology, signs, numbers, doshas or personality types unless the person brings them up. Never predict the future or say anything is fated. If a hint conflicts with how the person is actually writing, follow the person.",
   ].join("\n");

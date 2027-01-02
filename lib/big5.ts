@@ -39,7 +39,7 @@ export function big5Tone(s: Big5): string[] {
   const out: string[] = [];
   if (s.N >= 60) out.push("worries easily: open with calm reassurance, keep steps small and doable");
   if (s.N <= 35) out.push("emotionally steady: can take frank, direct feedback");
-  if (s.C >= 60) out.push("organised: give numbered, structured plans with clear order");
+  if (s.C >= 60) out.push("organised: give the plan in a clear order with times (first this, then this), in flowing sentences");
   if (s.C <= 35) out.push("less structured: give one simple next step rather than a long plan");
   if (s.A >= 60) out.push("warm and cooperative: acknowledge feelings and relationships");
   if (s.A <= 35) out.push("prefers blunt logic over emotional language");

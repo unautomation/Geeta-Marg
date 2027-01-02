@@ -166,7 +166,7 @@ CURRENT MODE: CLARIFY. The problem is still too vague to advise well. Acknowledg
       return `${state}
 CURRENT MODE: ADVISE. You understand enough. Answer their latest message in a SHORT, warm, human reply of 90 to 150 words, written as 2 or 3 short paragraphs of natural speech (no bullet points, no numbered list).
 Cover, in flowing sentences: your honest read of what is going on; what to do next (when and how), woven into the talk; if a conversation is involved, one line they can say, in quotes; and one Gita teaching in your own words, tied to their situation.
-You may end with one short optional offer (for example, offering the exact words for the whole talk), written in the SAME language as the rest of the reply.
+End on a statement: an encouraging line or the step itself. No closing question, and no "would you like me to".
 No headings, no bold. If the person's notes say they like detailed answers, you may go up to 220 words.`;
     case "direct":
       return `${state}

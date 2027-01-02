@@ -15,7 +15,9 @@ import MicButton from "@/components/MicButton";
 import ReplyTools from "@/components/ReplyTools";
 import VoiceChat from "@/components/VoiceChat";
 import Streak from "@/components/Streak";
-import VerseOfDay from "@/components/VerseOfDay";
+import HomeDawn from "@/components/HomeDawn";
+import GuideFace from "@/components/GuideFace";
+import ReplyBody from "@/components/ReplyBody";
 import SiteHeader from "@/components/SiteHeader";
 import { loadPinned, togglePinned } from "@/lib/pinned";
 import { loadSaved, toggleSaved } from "@/lib/saved";
@@ -107,7 +109,6 @@ export default function Home() {
     setPLang(l);
     const d = loadDefaultGuide();
     setDefaultGuide(d);
-    if (d) setGuideId((cur) => cur ?? d);
     setPinned(loadPinned());
   }, []);
 
@@ -316,7 +317,15 @@ export default function Home() {
     await loadChats();
   }
 
-  async function send(override?: string): Promise<string | null> {
+  // From the home screen: start a new chat with the usual guide and send at once.
+  function askFromHome(text: string) {
+    const g = GUIDES[defaultGuide ?? "rishi"];
+    setActiveId(null); setPanel([]); setGuideId(g.id);
+    void send(text, g, null, []);
+  }
+  function goHome() { setDrawer(false); setVersesOpen(false); startNewChat(); setGuideId(null); }
+
+  async function send(override?: string, guide: Guide | null = guideId ? GUIDES[guideId] : null, activeId_: string | null = activeId, before: Message[] = messages): Promise<string | null> {
     const text = (override ?? input).trim();
     if (!text || loading || !guide) return null;
     if (text.length > MAX_CHARS) {
@@ -324,7 +333,6 @@ export default function Home() {
       return null;
     }
 
-    const before = messages;
     const next: Message[] = [...before, { role: "user", content: text }];
     setMessages(next);
     setInput("");
@@ -335,7 +343,7 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: next, guideId: guide.id, chatId: activeId }),
+        body: JSON.stringify({ messages: next, guideId: guide.id, chatId: activeId_ }),
       });
       const data = await res.json();
 
@@ -508,7 +516,7 @@ export default function Home() {
     <main style={styles.appPage}>
       <div style={styles.appBar}>
         <button style={styles.iconBtn} onClick={() => { setDrawer((d) => !d); setVersesOpen(false); }} aria-label="Open chat history" title="Chats">☰</button>
-        <a href="/" style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }} aria-label="Geeta Marg">
+        <a href="/" onClick={(e) => { e.preventDefault(); goHome(); }} style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "center" }} aria-label="Geeta Marg home">
           <span style={{ background: "#FFF8EE", borderRadius: 10, padding: "4px 10px", maxWidth: 150, width: "100%" }}>
             <img src="/geeta-marg-logo.svg" alt="Geeta Marg AI" style={{ display: "block", width: "100%", height: "auto" }} />
           </span>
@@ -568,29 +576,29 @@ export default function Home() {
         <div style={{ ...styles.appMain, overflowY: guide ? "hidden" : "auto" }}>
           {!guide && (
             <>
-              <VerseOfDay lang={lang} onOpen={(v) => setOpen(v)} />
-              <p style={{ ...styles.hint, fontWeight: 700, color: "#8A4B2A" }}>{t.chooseGuide}</p>
-              <GuidePicker lang={lang} defaultId={defaultGuide} onPick={chooseGuide} onDefault={changeDefault} />
-              <p style={styles.hint}>{t.orOpen}</p>
+              <HomeDawn lang={lang} name={profile?.name ?? null} guideId={defaultGuide ?? "rishi"} last={history.length ? [...chats].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] : null}
+                onAsk={askFromHome} onGuide={chooseGuide} onOpenVerse={(v) => setOpen(v)} onContinue={() => openChat([...chats].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0])} />
             </>
           )}
 
           {guide && (
             <>
               <div style={styles.topBar}>
-                <span>{t.talkingWith} <strong>{gName(guide)}</strong></span>
+                <span style={{ display: "flex", alignItems: "center", gap: 9 }}><GuideFace id={guide.id} size={34} /><strong style={{ color: "#0F5357", fontSize: 16 }}>{gName(guide)}</strong></span>
                 <button style={styles.link} onClick={() => setPicker(true)}>{t.changeGuide}</button>
               </div>
 
               <section ref={chatRef} style={styles.chatScroll} aria-live="polite">
-                {messages.length === 0 && <div style={styles.botBubble}>{lang === "hi" ? guide.introHi : guide.intro}</div>}
+                {messages.length === 0 && <div className="gm-row"><GuideFace id={guide.id} size={32} /><div style={styles.botBubble}>{lang === "hi" ? guide.introHi : guide.intro}</div></div>}
                 {messages.map((m, i) => (
-                  <div key={i} style={m.role === "user" ? styles.userBubble : styles.botBubble}>
-                    {m.content}
-                    {m.role === "assistant" && <ReplyTools text={m.content} guideName={gName(guide)} chatId={activeId} lang={lang} />}
-                  </div>
+                  m.role === "user" ? <div key={i} style={styles.userBubble}>{m.content}</div> : (
+                    <div key={i} className="gm-row"><GuideFace id={guide.id} size={32} /><div style={styles.botBubble}>
+                      <ReplyBody text={m.content} hi={/[\u0900-\u097F]/.test(m.content)} />
+                      <ReplyTools text={m.content} guideName={gName(guide)} chatId={activeId} lang={lang} />
+                    </div></div>
+                  )
                 ))}
-                {loading && <div style={styles.botBubble}>…</div>}
+                {loading && <div className="gm-row"><GuideFace id={guide.id} size={32} /><div style={styles.botBubble} role="status" aria-label={lang === "hi" ? "लिख रहे हैं" : "Writing a reply"}><span className="gm-dots"><i /><i /><i /></span></div></div>}
                 {error && <div style={styles.error}>{error}</div>}
               </section>
 
@@ -640,6 +648,15 @@ export default function Home() {
       </div>
 
       <div style={styles.adBar}><AdSlot plan={profile?.plan} /></div>
+      {!guide && (
+        <nav className="gm-nav" aria-label={lang === "hi" ? "मुख्य मेनू" : "Main menu"}>
+          <button type="button" className="on" aria-current="page" onClick={goHome}><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" /></svg>{lang === "hi" ? "होम" : "Home"}</button>
+          <button type="button" onClick={() => { setGuideId(defaultGuide ?? "rishi"); setMessages([]); setActiveId(null); setPanel([]); }}><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" /></svg>{lang === "hi" ? "बातचीत" : "Talk"}</button>
+          <a href="/learn"><svg viewBox="0 0 24 24"><path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .500 8 2 2-1.500 5-2 8-2V4c-3 0-6 .500-8 2zM12 6v14" /></svg>{lang === "hi" ? "गीता" : "Learn"}</a>
+          <a href="/plan"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7" /></svg>{lang === "hi" ? "योजना" : "Plan"}</a>
+          <button type="button" onClick={() => setDrawer(true)}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>{lang === "hi" ? "और" : "More"}</button>
+        </nav>
+      )}
 
       {picker && (
         <div style={styles.overlay} role="dialog" aria-modal="true" onClick={() => setPicker(false)}>
@@ -670,7 +687,7 @@ export default function Home() {
         <div style={styles.overlay} onClick={() => setOpen(null)} role="dialog" aria-modal="true">
           <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
             <div style={styles.modalHead}>
-              <strong style={{ color: "#2F6F73" }}>{t.gita} {open.ref}</strong>
+              <strong style={{ color: "#0F5357" }}>{t.gita} {open.ref}</strong>
               <span style={{ display: "flex", gap: 6 }}>
                 <button
                   style={styles.close}
@@ -717,8 +734,8 @@ export default function Home() {
 
 // Warm, homely palette: cream, terracotta and peacock blue.
 const styles: Record<string, CSSProperties> = {
-  page: { maxWidth: 1180, margin: "0 auto", padding: 16, fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", minHeight: "100vh", display: "flex", flexDirection: "column", gap: 14, color: "#3D2B1F", background: "#FFF4E3" },
-  header: { textAlign: "center", padding: "16px 12px", background: "#2F6F73", color: "#FFF8EE", borderRadius: 14 },
+  page: { maxWidth: 1180, margin: "0 auto", padding: 16, fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", minHeight: "100vh", display: "flex", flexDirection: "column", gap: 14, color: "#3D2B1F", background: "#FFF8EC" },
+  header: { textAlign: "center", padding: "16px 12px", background: "#0F5357", color: "#FFF8EE", borderRadius: 14 },
   lotus: { fontSize: 34, color: "#F2B45A", lineHeight: 1 },
   title: { margin: "4px 0 0", fontSize: 26, color: "#FFF8EE", letterSpacing: 0.3 },
   subtitle: { margin: "2px 0 0", color: "#FFF8EE", fontSize: 16 },
@@ -729,45 +746,45 @@ const styles: Record<string, CSSProperties> = {
   input: { padding: 10, fontSize: 16, borderRadius: 10, border: "1px solid #E8D5B5", background: "#FFFFFF", fontFamily: "inherit", color: "#3D2B1F", width: "100%", boxSizing: "border-box" },
   emailRow: { display: "flex", gap: 8, alignItems: "center" },
   orLine: { textAlign: "center", color: "#7A5C45", fontSize: 13 },
-  inlineLink: { color: "#2F6F73", fontWeight: 600 },
-  h2: { margin: 0, fontSize: 20, color: "#2F6F73" },
+  inlineLink: { color: "#0F5357", fontWeight: 600 },
+  h2: { margin: 0, fontSize: 20, color: "#0F5357" },
   hint: { color: "#7A5C45", fontSize: 15, margin: 0, textAlign: "center" },
   grid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, width: "100%" },
   guideCard: { display: "flex", flexDirection: "column", gap: 6, textAlign: "left", padding: 14, border: "1px solid #F0DCB8", borderRadius: 14, background: "#FFFDF8", cursor: "pointer", boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
-  appBar: { display: "flex", alignItems: "center", gap: 10, background: "#2F6F73", borderRadius: 14, padding: "8px 10px", position: "sticky", top: 0, zIndex: 30 },
+  appBar: { display: "flex", alignItems: "center", gap: 10, background: "#0F5357", borderRadius: 14, padding: "8px 10px", position: "sticky", top: 0, zIndex: 30 },
   iconBtn: { background: "rgba(255,248,238,0.15)", border: "none", color: "#FFF8EE", fontSize: 20, width: 40, height: 40, borderRadius: 10, cursor: "pointer", lineHeight: 1 },
   backdrop: { position: "fixed", inset: 0, background: "rgba(61,43,31,0.35)", zIndex: 40 },
   drawer: { position: "fixed", top: 0, left: 0, bottom: 0, width: 290, maxWidth: "85vw", zIndex: 45, borderRadius: "0 14px 14px 0", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "4px 0 20px rgba(0,0,0,0.15)" },
   adBar: { flexShrink: 0, paddingBottom: "env(safe-area-inset-bottom)" },
-  appPage: { maxWidth: 1180, margin: "0 auto", padding: "8px 10px 0", fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", height: "100dvh", overflow: "hidden", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, color: "#3D2B1F", background: "#FFF4E3" },
+  appPage: { maxWidth: 1180, margin: "0 auto", padding: "8px 10px 0", fontFamily: "system-ui, Segoe UI, Roboto, sans-serif", height: "100dvh", overflow: "hidden", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 8, color: "#3D2B1F", background: "#FFF8EC" },
   appLayout: { flex: 1, minHeight: 0, display: "flex" },
   appMain: { flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 8 },
   chatScroll: { flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: 10, padding: "6px 2px" },
-  learnBtn: { display: "block", textAlign: "center", padding: "12px 14px", fontSize: 16, fontWeight: 700, borderRadius: 12, background: "linear-gradient(135deg,#0F4C4A,#2F6F73)", color: "#FFF8EE", textDecoration: "none", margin: "4px 0" },
+  learnBtn: { display: "block", textAlign: "center", padding: "12px 14px", fontSize: 16, fontWeight: 700, borderRadius: 12, background: "linear-gradient(135deg,#0F4C4A,#0F5357)", color: "#FFF8EE", textDecoration: "none", margin: "4px 0" },
   rightDrawer: { position: "fixed", top: 0, right: 0, bottom: 0, width: 300, maxWidth: "85vw", zIndex: 45, borderRadius: "14px 0 0 14px", overflowY: "auto", transition: "transform 0.25s ease", boxShadow: "-4px 0 20px rgba(0,0,0,0.15)" },
   layout: { display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" },
   sidebar: { flex: "0 1 230px", background: "#FFFDF8", borderRadius: 14, padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 200, boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
-  newChat: { padding: "10px 12px", fontSize: 15, borderRadius: 10, border: "none", background: "#2F6F73", color: "#FFF8EE", cursor: "pointer", fontWeight: 600, width: "100%" },
+  newChat: { padding: "10px 12px", fontSize: 15, borderRadius: 10, border: "none", background: "#0F5357", color: "#FFF8EE", cursor: "pointer", fontWeight: 600, width: "100%" },
   historyItem: { display: "flex", alignItems: "center", gap: 4, borderRadius: 10, padding: "2px 4px 2px 0" },
-  historyActive: { background: "#FBEBCF" },
+  historyActive: { background: "#FDF0D8" },
   historyOpen: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, background: "none", border: "none", textAlign: "left", cursor: "pointer", padding: "8px 8px", color: "#3D2B1F", fontFamily: "inherit" },
   historyTitle: { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14 },
   historyMeta: { fontSize: 11, color: "#7A5C45" },
   deleteBtn: { background: "none", border: "none", color: "#9B3D2A", cursor: "pointer", fontSize: 18, padding: "0 6px", lineHeight: 1 },
   sidebarFooter: { marginTop: "auto", display: "flex", flexDirection: "column", gap: 6, borderTop: "1px solid #F0DCB8", paddingTop: 10 },
   accountEmail: { fontSize: 12, color: "#7A5C45", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  footerLink: { background: "none", border: "none", color: "#2F6F73", cursor: "pointer", fontSize: 13, padding: 0, textAlign: "left", textDecoration: "none", fontFamily: "inherit" },
+  footerLink: { background: "none", border: "none", color: "#0F5357", cursor: "pointer", fontSize: 13, padding: 0, textAlign: "left", textDecoration: "none", fontFamily: "inherit" },
   dangerLink: { background: "none", border: "none", color: "#9B3D2A", cursor: "pointer", fontSize: 13, padding: 0, textAlign: "left", fontFamily: "inherit" },
   main: { flex: "1 1 520px", display: "flex", flexDirection: "column", gap: 10, minWidth: 0 },
-  topBar: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: "#7A5C45", background: "#FBEBCF", borderRadius: 12, padding: "8px 12px" },
-  link: { background: "none", border: "none", color: "#2F6F73", textDecoration: "underline", cursor: "pointer", fontSize: 14, padding: 0, fontWeight: 600 },
+  topBar: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: "#7A5C45", background: "#FDF0D8", borderRadius: 12, padding: "8px 12px" },
+  link: { background: "none", border: "none", color: "#0F5357", textDecoration: "underline", cursor: "pointer", fontSize: 14, padding: 0, fontWeight: 600 },
   chat: { display: "flex", flexDirection: "column", gap: 10, minHeight: 320, padding: "6px 2px" },
-  userBubble: { alignSelf: "flex-end", background: "#F7DDB0", color: "#3D2B1F", padding: "9px 13px", borderRadius: "14px 14px 3px 14px", maxWidth: "80%", whiteSpace: "pre-wrap", lineHeight: 1.55, boxShadow: "0 1px 2px rgba(120,80,40,0.10)" },
+  userBubble: { alignSelf: "flex-end", background: "#FFE3B3", color: "#3D2B1F", padding: "9px 13px", borderRadius: "14px 14px 3px 14px", maxWidth: "80%", whiteSpace: "pre-wrap", lineHeight: 1.55, boxShadow: "0 1px 2px rgba(120,80,40,0.10)" },
   botBubble: { alignSelf: "flex-start", background: "#FFFDF8", color: "#3D2B1F", padding: "9px 13px", borderRadius: "14px 14px 14px 3px", maxWidth: "80%", whiteSpace: "pre-wrap", lineHeight: 1.6, boxShadow: "0 1px 2px rgba(120,80,40,0.10)" },
   error: { color: "#9B3D2A", fontSize: 14, background: "#FFFDF8", padding: "6px 10px", borderRadius: 8 },
-  form: { display: "flex", gap: 8, alignItems: "flex-end", background: "#FBEBCF", borderRadius: 14, padding: 8 },
+  form: { display: "flex", gap: 8, alignItems: "flex-end", background: "#FDF0D8", borderRadius: 14, padding: 8 },
   textarea: { flex: 1, padding: 10, fontSize: 16, borderRadius: 10, border: "1px solid #FFFDF8", background: "#FFFDF8", fontFamily: "inherit", resize: "vertical", outline: "none", color: "#3D2B1F" },
-  button: { padding: "12px 18px", fontSize: 16, borderRadius: 10, border: "none", background: "#2F6F73", color: "#FFF8EE", cursor: "pointer", fontWeight: 600 },
+  button: { padding: "12px 18px", fontSize: 16, borderRadius: 10, border: "none", background: "#0F5357", color: "#FFF8EE", cursor: "pointer", fontWeight: 600 },
   count: { fontSize: 12, color: "#7A5C45", textAlign: "right", margin: 0 },
   panel: { flex: "0 1 260px", background: "#FFFDF8", borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 8, minWidth: 220, boxShadow: "0 1px 3px rgba(120,80,40,0.10)" },
   panelTitle: { margin: 0, fontSize: 16, color: "#8A4B2A" },
